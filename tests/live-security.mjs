@@ -13,7 +13,7 @@ const blocked = async (name, ...a) => {
   if (!ok) bad++;
   console.log(ok ? 'blocked' : 'OPEN   ', status, name, ok ? '' : text);
 };
-for (const t of ['hunter_profiles', 'loot_items', 'scan_log', 'trophy_cards', 'ai_usage']) {
+for (const t of ['hunter_profiles', 'loot_items', 'scan_log', 'trophy_cards', 'ai_usage', 'activation_keys', 'key_tries']) {
   await blocked(`read ${t}`, 'GET', `/rest/v1/${t}?select=*`);
   await blocked(`delete ${t}`, 'DELETE', `/rest/v1/${t}?created_at=neq.2000-01-01`);
 }
@@ -23,6 +23,10 @@ await blocked('scan without login', 'POST', '/rest/v1/rpc/record_scan', { p_scan
 await blocked('status without login', 'POST', '/rest/v1/rpc/hunter_status', {});
 await blocked('use the AI allowance', 'POST', '/rest/v1/rpc/claim_ai_call', {});
 await blocked('save a card', 'POST', '/rest/v1/rpc/save_card', { p_scan_uuid: id, p_buy_price: 1 });
+await blocked('redeem a key without login', 'POST', '/rest/v1/rpc/redeem_activation_key', { p_key: 'x' });
+await blocked('add my own Pro key', 'POST', '/rest/v1/activation_keys', { key_code: 'X' });
+await blocked('make Pro keys', 'POST', '/rest/v1/rpc/make_keys', { p_count: 1 });
+await blocked('change the theme without login', 'POST', '/rest/v1/rpc/set_theme', { p_theme: 'SYSTEM_CYAN' });
 await blocked('call a private function', 'POST', '/rest/v1/rpc/touch_profile', {});
 await blocked('upload a photo', 'POST', `/storage/v1/object/trophy-cards/${id}/${id}.jpg`, 'x', 'image/jpeg');
 await blocked('open a photo publicly', 'GET', `/storage/v1/object/public/trophy-cards/${id}/${id}.jpg`);

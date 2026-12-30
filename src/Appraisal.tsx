@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { compress } from './lib/compress';
 import { PesoField, readPeso } from './VaultScreen';
+import { PriceLinks } from './Listing';
 import type { Backend, ScanResult } from './lib/backend';
 import type { Match } from './lib/match';
 import { num, RARITY } from './StatusScreen';
@@ -10,8 +11,8 @@ import { Btn } from './App';
 const PESOS_PER_DOLLAR = 58;
 const usd = (php: number) => '$' + num(Math.round(php / PESOS_PER_DOLLAR));
 
-export function Appraisal({ match, photo, result: r, levelUp, backend, onClose, onKept }: {
-  backend: Backend; onKept: () => void; match: Match; photo: string; result: ScanResult; levelUp: number | null; onClose: () => void }) {
+export function Appraisal({ match, photo, result: r, levelUp, backend, goPro, onClose, onKept }: {
+  backend: Backend; goPro: () => void; onKept: () => void; match: Match; photo: string; result: ScanResult; levelUp: number | null; onClose: () => void }) {
   const box = useRef<HTMLDialogElement>(null);
   useEffect(() => { const d = box.current!; if (!d.open) d.showModal(); d.querySelector<HTMLElement>('#find')?.focus(); }, []);
   const [paid, setPaid] = useState('');
@@ -32,10 +33,11 @@ export function Appraisal({ match, photo, result: r, levelUp, backend, onClose, 
           <p className="mt-1 text-mute">{match.item.note}</p>
           <p className="mt-5 text-mute">Estimated resale price</p>
           {r.locked
-            ? <p className="mt-1 text-lg">Hidden on the free plan. Your one free price preview is used.</p>
+            ? <div className="mt-1 text-lg"><p>Hidden on the free plan. Your one free price preview is used.</p><button type="button" onClick={goPro} className="py-1.5 text-cyan underline underline-offset-4">Unlock Pro</button></div>
             : <p className="text-[34px] leading-tight font-semibold">₱{num(r.min!)} to ₱{num(r.max!)}</p>}
           {!r.locked && <p className="text-mute">About {usd(r.min!)} to {usd(r.max!)}</p>}
-          {r.preview && <p className="mt-1 text-[15px]">This was your one free price preview for a rare find.</p>}
+          {r.preview && <p className="mt-1 text-[15px]">This was your one free price preview. Keep the card and its listing is free too.</p>}
+          <div className="mt-5"><PriceLinks title={match.item.title} /></div>
           <dl className="mt-5 space-y-2 border-t border-[#1d2d45] pt-4">
             <div className="flex justify-between gap-4"><dt className="text-mute">{match.by === 'ai' ? 'Seen by photo AI' : match.by === 'barcode' ? 'Barcode' : 'Text read'}</dt><dd className="text-right font-mono text-[15px] break-all">{match.read}</dd></div>
             {r.questXp > 0 && <div className="flex justify-between"><dt className="text-mute">Quest reward, included</dt><dd className="font-mono text-[15px]">+{r.questXp} XP</dd></div>}

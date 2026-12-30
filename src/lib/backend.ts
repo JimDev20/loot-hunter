@@ -3,15 +3,19 @@ export type ScanResult = {
   scanId: string; itemId: string; rarity: Rarity; xp: number; questXp: number;
   preview: boolean; locked: boolean; min: number | null; max: number | null;
 };
+export type Theme = 'SYSTEM_CYAN' | 'SHADOW_MONARCH';
+export type Redeemed = { outcome: 'OK' | 'BAD_KEY' | 'TOO_MANY_TRIES' | 'ALREADY_PRO'; status: Status };
 export type Status = {
   code: string; name: string; level: number; rank: string; xp: number; levelStart: number; levelEnd: number;
-  isPro: boolean; previewUsed: boolean; scansLeft: number | null;
+  isPro: boolean; previewUsed: boolean; theme: Theme; scansLeft: number | null;
   quests: { id: 'first' | 'digicam' | 'three'; xp: number; done: boolean }[];
   recent: ScanResult[];
 };
 export type Card = {
   id: string; scanId: string; title: string; rarity: Rarity; min: number | null; max: number | null;
   buy: number; sold: number | null; image: string;
+  /** Came from the one free Pro preview, so its listing is free too. */
+  preview: boolean;
 };
 export interface Backend {
   demo: boolean;
@@ -28,6 +32,8 @@ export interface Backend {
   saveCard(scanId: string, photo: Blob, buy: number): Promise<void>;
   updateCard(card: Card, next: { buy: number; sold: number | null }): Promise<void>;
   deleteCard(card: Card): Promise<void>;
+  redeem(key: string): Promise<Redeemed>;
+  setTheme(theme: Theme): Promise<Status>;
 }
 
 export class LimitError extends Error {}

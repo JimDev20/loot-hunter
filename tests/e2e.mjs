@@ -6,11 +6,13 @@ import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 
-const out = path.resolve('tests/out');
+// --demo or --live runs one half, each in its own folder, so both can run at the same time.
+const half = ['demo', 'live'].find((h) => process.argv.includes('--' + h));
+const out = path.resolve('tests/out', half ?? '');
 mkdirSync(out, { recursive: true });
 const build = (dir, env = {}) => execSync(`npx vite build --outDir "${out}/${dir}" --emptyOutDir --logLevel error`, { env: { ...process.env, VITE_SUPABASE_URL: '', VITE_SUPABASE_ANON_KEY: '', ...env }, stdio: 'inherit' });
-build('demo/loot-hunter');
-build('live/loot-hunter', { VITE_SUPABASE_URL: 'http://db.test', VITE_SUPABASE_ANON_KEY: 'anon' });
+if (half !== 'live') build('demo/loot-hunter');
+if (half !== 'demo') build('live/loot-hunter', { VITE_SUPABASE_URL: 'http://db.test', VITE_SUPABASE_ANON_KEY: 'anon' });
 
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.gz': 'application/gzip' };
 const serve = (dir) => new Promise((ok) => {
@@ -51,7 +53,7 @@ const shot = (p, n) => p.screenshot({ path: `${out}/${n}.png` });
 const step = async (name, fn) => { const t = Date.now(); await fn(); console.log(`ok  ${name} (${((Date.now() - t) / 1000).toFixed(1)} s)`); };
 
 try {
-  if (!process.argv.includes('--live')) {
+  if (half !== 'live') {
   const ctx = await browser.newContext(phone);
   const p = await open(ctx, demoUrl);
   await step('status shows a new hunter with 5 scans', async () => { await p.getByText('5 scans left').waitFor(); await shot(p, '1-status'); });
@@ -118,6 +120,7 @@ try {
   await fb.close();
 
   }
+  if (half !== 'demo') {
   const live = await browser.newContext(phone);
   const seen = seenIds, aiCalls = [];
   let aiAnswer = { itemId: null, name: 'Casio F-91W watch' };
@@ -161,6 +164,7 @@ try {
     await l.getByText('Seen by photo AI').waitFor({ timeout: 15000 }); await shot(l, '11-ai-found');
     assert.equal(aiCalls.length, 2); assert.ok(aiCalls.every((n) => n < 600000));
   });
+  }
   assert.deepEqual(problems, []);
   console.log('all passed');
 } catch (e) {

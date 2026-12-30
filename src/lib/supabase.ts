@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { LimitError, type Backend, type Card, type ScanResult, type Status } from './backend';
+import { LimitError, type Backend, type Card, type Redeemed, type ScanResult, type Status } from './backend';
 
 const db = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, { auth: { flowType: 'pkce' } });
 
@@ -29,6 +29,8 @@ export const backend: Backend = {
     return error ? null : data;
   },
   record: (scanId, itemId) => rpc<{ result: ScanResult; status: Status }>('record_scan', { p_scan_uuid: scanId, p_item_id: itemId }),
+  redeem: (key) => rpc<Redeemed>('redeem_activation_key', { p_key: key }),
+  setTheme: (theme) => rpc<Status>('set_theme', { p_theme: theme }),
   async cards() {
     const { data, error } = await db.from('trophy_cards').select('*').order('created_at', { ascending: false }).limit(500);
     check(error);
@@ -36,7 +38,7 @@ export const backend: Backend = {
     const signed = await photos().createSignedUrls(data.map((c) => c.image_url), 3600);
     return data.map((c, i): Card => ({
       id: c.id, scanId: c.scan_uuid, title: c.item_title, rarity: c.rarity, min: c.est_value_min, max: c.est_value_max,
-      buy: c.buy_price, sold: c.sold_price, image: signed.data?.[i]?.signedUrl ?? '',
+      buy: c.buy_price, sold: c.sold_price, image: signed.data?.[i]?.signedUrl ?? '', preview: c.preview,
     }));
   },
   async saveCard(scanId, photo, buy) {

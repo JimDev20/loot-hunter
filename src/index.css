@@ -6,6 +6,8 @@
   --font-sans: "Barlow", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
 }
+html { --holo: linear-gradient(120deg, #F2BE4A, #FF5470, #8B5CF6, #00E5FF, #F2BE4A) 0 0 / 300% 100%; }
+html[data-theme=SHADOW_MONARCH] { --color-cyan: #FF5470; --color-line: #40305f; --color-panel: #120D22; --color-void: #0A0713; }
 html, body, #root { height: 100%; }
 body { background: var(--color-void); color: var(--color-ink); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
@@ -36,4 +38,9 @@ input[type=range]::-moz-range-thumb { width: 12px; height: 24px; border: 0; bord
 
 @keyframes open { from { transform: scaleY(.04); opacity: .4 } to { transform: none; opacity: 1 } }
 .opens { animation: open .28s cubic-bezier(.2, .8, .2, 1); }
-@media (prefers-reduced-motion: reduce) { .opens { animation: none } * { transition: none !important } }
+@keyframes strike { 0% { transform: scale(2.6); opacity: 0 } 45% { transform: scale(1); opacity: 1 } 55% { transform: scale(1.06) } 100% { transform: none } }
+@keyframes flash { 0%, 30% { background-color: var(--color-void) } 42% { background-color: color-mix(in srgb, var(--color-cyan) 45%, var(--color-void)) } 100% { background-color: var(--color-void) } }
+.awaken { animation: flash 1.3s ease-out; }
+.awaken-mark { animation: strike 1.1s cubic-bezier(.2, .8, .2, 1); }
+summary { cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .opens, .awaken, .awaken-mark { animation: none } * { transition: none !important } }

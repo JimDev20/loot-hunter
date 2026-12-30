@@ -10,6 +10,7 @@ const contentPolicy = (db: string): Plugin => ({
     "script-src 'self' 'wasm-unsafe-eval'", // wasm and blob: are the text reader
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
+    "font-src 'self' data:",
     `img-src 'self' data: blob: ${db}`,
     `connect-src 'self' data: blob: ${db}`,
     "object-src 'none'", "frame-src 'none'", "base-uri 'none'", "form-action 'self'",

@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Backend, Card } from './lib/backend';
 import { num, RARITY } from './StatusScreen';
 import { Btn } from './App';
+import { ListingMaker, PriceLinks } from './Listing';
 
 const peso = (n: number) => (n < 0 ? '-₱' : '₱') + num(Math.abs(n));
 
-export function VaultScreen({ backend, openRadar }: { backend: Backend; openRadar: () => void }) {
+export function VaultScreen({ backend, isPro, goPro, openRadar }: { backend: Backend; isPro: boolean; goPro: () => void; openRadar: () => void }) {
   const [cards, setCards] = useState<Card[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<Card | null>(null);
@@ -27,7 +28,7 @@ export function VaultScreen({ backend, openRadar }: { backend: Backend; openRada
           <p className="mt-1.5 flex gap-5"><span><span className="text-mute">Spent</span> {peso(spent)}</span><span><span className="text-mute">Sold</span> {peso(sold)}</span></p></section>
         <ul className="grid grid-cols-2 gap-3">{cards.map((c) => {
           const [label, color] = RARITY[c.rarity];
-          return <li key={c.id} className="flex"><button onClick={() => setOpen(c)} className="cut flex w-full text-left focus-visible:brightness-150" style={{ '--edge': color } as React.CSSProperties}><span className="flex w-full flex-col">
+          return <li key={c.id} className="flex"><button onClick={() => setOpen(c)} className="cut flex w-full text-left focus-visible:brightness-150" style={{ '--edge': isPro && c.rarity === 'MYTHIC' ? 'var(--holo)' : color } as React.CSSProperties}><span className="flex w-full flex-col">
             <img src={c.image} alt="" loading="lazy" className="h-[124px] w-full bg-[#14203a] object-cover" />
             <span className="flex flex-1 flex-col px-3 pt-2 pb-3">
               <span className="text-sm" style={{ color }}>{label}</span><span className="leading-tight font-semibold">{c.title}</span>
@@ -35,7 +36,7 @@ export function VaultScreen({ backend, openRadar }: { backend: Backend; openRada
               <span className="mt-1 flex justify-between text-sm"><span className="text-mute">Sold</span><span className="font-mono">{c.sold === null ? 'Not yet' : peso(c.sold)}</span></span>
             </span></span></button></li>;
         })}</ul></>}
-      {open && <Editor card={open} backend={backend} onClose={() => setOpen(null)}
+      {open && <Editor card={open} canList={isPro || open.preview} goPro={goPro} backend={backend} onClose={() => setOpen(null)}
         onChange={(next) => { setCards((all) => all!.flatMap((c) => (c.id !== open.id ? [c] : next ? [next] : []))); setOpen(null); }} />}
     </div>
   );
@@ -50,12 +51,14 @@ export function PesoField({ label, value, onChange, hint }: { label: string; val
       <input inputMode="numeric" value={value} placeholder={hint} maxLength={10} onChange={(e) => onChange(e.target.value)} className="w-full bg-transparent px-2 py-2.5 font-mono text-lg outline-none placeholder:text-[#7488a0]" /></span></label>;
 }
 
-function Editor({ card, backend, onClose, onChange }: { card: Card; backend: Backend; onClose: () => void; onChange: (c: Card | null) => void }) {
+function Editor({ card, canList, goPro, backend, onClose, onChange }: { card: Card; canList: boolean; goPro: () => void; backend: Backend; onClose: () => void; onChange: (c: Card | null) => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const [buy, setBuy] = useState(String(card.buy));
   const [sold, setSold] = useState(card.sold === null ? '' : String(card.sold));
   const [state, setState] = useState<'idle' | 'busy' | 'confirm' | 'failed'>('idle');
   useEffect(() => { const d = box.current!; if (!d.open) d.showModal(); d.querySelector<HTMLElement>('#card')?.focus(); }, []);
+  const [writing, setWriting] = useState(false);
+  useEffect(() => { box.current?.querySelector<HTMLElement>('#card')?.focus(); }, [writing]);
   const run = async (job: () => Promise<Card | null>) => {
     setState('busy');
     try { onChange(await job()); } catch { setState('failed'); }
@@ -66,19 +69,21 @@ function Editor({ card, backend, onClose, onChange }: { card: Card; backend: Bac
     return { ...card, ...next };
   });
   return (
-    <dialog ref={box} onClose={onClose} aria-labelledby="card" className="m-auto w-[calc(100%-36px)] max-w-[420px] bg-transparent text-ink backdrop:bg-void/85">
-      <div className="cut opens" style={{ '--k': '20px', '--edge': RARITY[card.rarity][1] } as React.CSSProperties}><form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+    <dialog ref={box} onClose={onClose} aria-labelledby="card" className="m-auto w-[calc(100%-36px)] max-w-[420px] overflow-y-auto bg-transparent text-ink backdrop:bg-void/85">
+      <div className="cut opens" style={{ '--k': '20px', '--edge': RARITY[card.rarity][1] } as React.CSSProperties}>{writing ? <ListingMaker card={card} onBack={() => setWriting(false)} /> : <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div><h2 id="card" tabIndex={-1} className="text-2xl leading-tight font-semibold">{card.title}</h2>
           <p className="mt-1 text-mute">{card.min === null ? 'Estimated price hidden on the free plan' : `Estimated ₱${num(card.min)} to ₱${num(card.max!)}`}</p></div>
+        <PriceLinks title={card.title} />
+        <Btn quiet onClick={() => (canList ? setWriting(true) : goPro())}>{canList ? 'Write a listing' : 'Write a listing with Pro'}</Btn>
         <PesoField label="What you paid" value={buy} onChange={setBuy} />
-        <PesoField label="What it sold for" value={sold} onChange={setSold} hint="Leave empty if not sold" />
+        <PesoField label="What it sold for" value={sold} onChange={setSold} hint="Not sold yet" />
         {state === 'failed' && <p role="alert">That did not save. Check your connection and try again.</p>}
         {state === 'confirm'
           ? <div className="space-y-3"><p>Delete this card and its photo? This cannot be undone.</p>
               <Btn onClick={() => void run(async () => { await backend.deleteCard(card); return null; })}>Delete card</Btn><Btn quiet onClick={() => setState('idle')}>Keep it</Btn></div>
           : <><Btn type="submit" disabled={state === 'busy'}>Save</Btn>
               <div className="flex justify-between"><button type="button" className="py-1.5 text-mute" disabled={state === 'busy'} onClick={() => setState('confirm')}>Delete</button><button type="button" className="py-1.5" onClick={() => box.current!.close()}>Close</button></div></>}
-      </form></div>
+      </form>}</div>
     </dialog>
   );
 }

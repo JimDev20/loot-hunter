@@ -1,9 +1,9 @@
 // Demo mode: the same rules as supabase/migrations/001_slice1.sql, kept on this device.
 import loot from '../../data/loot.json';
-import { LimitError, type Backend, type Card, type Rarity, type ScanResult, type Status } from './backend';
+import { LimitError, type Backend, type Card, type Rarity, type ScanResult, type Status, type Theme } from './backend';
 
 const KEY = 'loot-hunter-demo';
-type Save = { xp: number; day: string; previewUsed: boolean; today: string[]; recent: ScanResult[] };
+type Save = { xp: number; day: string; previewUsed: boolean; today: string[]; recent: ScanResult[]; pro?: boolean; theme?: Theme };
 const manilaDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
 const XP: Record<Rarity, number> = { COMMON: 40, UNCOMMON: 70, RARE: 120, MYTHIC: 250 };
 
@@ -22,7 +22,7 @@ function view(s: Save): Status {
   return {
     code: 'HNT-DEMO', name: 'Demo hunter', level, rank: rank + '-RANK', xp: s.xp,
     levelStart: 50 * level * (level - 1), levelEnd: 50 * level * (level + 1),
-    isPro: false, previewUsed: s.previewUsed, scansLeft: Math.max(0, 5 - s.today.length),
+    isPro: !!s.pro, previewUsed: s.previewUsed, theme: s.theme ?? 'SYSTEM_CYAN', scansLeft: s.pro ? null : Math.max(0, 5 - s.today.length),
     quests: [
       { id: 'first', xp: 20, done: s.today.length >= 1 },
       { id: 'digicam', xp: 80, done: hasCam(s) },
@@ -46,19 +46,31 @@ export const backend: Backend = {
   async saveCard(scanId, photo, buy) {
     const r = load().recent.find((x) => x.scanId === scanId)!;
     const image = await new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result as string); f.onerror = no; f.readAsDataURL(photo); });
-    store([{ id: scanId, scanId, title: find(r.itemId)!.title, rarity: r.rarity, min: r.min, max: r.max, buy, sold: null, image }, ...cards().filter((c) => c.id !== scanId)]);
+    store([{ id: scanId, scanId, title: find(r.itemId)!.title, rarity: r.rarity, min: r.min, max: r.max, buy, sold: null, image, preview: r.preview }, ...cards().filter((c) => c.id !== scanId)]);
   },
   async updateCard(card, next) { store(cards().map((c) => (c.id === card.id ? { ...c, ...next } : c))); },
   async deleteCard(card) { store(cards().filter((c) => c.id !== card.id)); },
   async identify() { return null; },
+  // The demo has no real keys. This one shows what Pro looks like on this device only.
+  async redeem(key) {
+    const s = load();
+    if (s.pro) return { outcome: 'ALREADY_PRO', status: view(s) };
+    if (key.trim().toUpperCase() !== 'DEMO-KEY') return { outcome: 'BAD_KEY', status: view(s) };
+    s.pro = true;
+    s.recent = s.recent.map((r) => ({ ...r, locked: false, min: find(r.itemId)!.min, max: find(r.itemId)!.max }));
+    localStorage.setItem(KEY, JSON.stringify(s));
+    store(cards().map((c) => { const i = loot.find((x) => x.title === c.title)!; return { ...c, min: i.min, max: i.max }; }));
+    return { outcome: 'OK', status: view(s) };
+  },
+  async setTheme(theme) { const s = load(); s.theme = theme; localStorage.setItem(KEY, JSON.stringify(s)); return view(s); },
   async record(scanId, itemId) {
     const s = load();
     const old = s.recent.find((r) => r.scanId === scanId);
     if (old) return { result: old, status: view(s) };
-    if (s.today.length >= 5) throw new LimitError();
+    if (!s.pro && s.today.length >= 5) throw new LimitError();
     const item = find(itemId)!, rarity = item.rarity as Rarity;
-    const preview = !s.previewUsed && (rarity === 'RARE' || rarity === 'MYTHIC');
-    const open = preview || rarity === 'COMMON';
+    const preview = !s.pro && !s.previewUsed && (rarity === 'RARE' || rarity === 'MYTHIC');
+    const open = s.pro || preview || rarity === 'COMMON';
     const result: ScanResult = {
       scanId, itemId, rarity, preview, locked: !open,
       xp: s.today.includes(itemId) ? 0 : XP[rarity],

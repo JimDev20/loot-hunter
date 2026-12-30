@@ -18,6 +18,7 @@ await db.exec(`create schema storage; grant usage on schema storage to authentic
   create table storage.objects (bucket_id text, name text); alter table storage.objects enable row level security;
   grant select, insert, delete on storage.objects to authenticated;`);
 await db.exec(readFileSync('supabase/migrations/003_vault.sql', 'utf8'));
+await db.exec(readFileSync('supabase/migrations/004_pro.sql', 'utf8'));
 await db.exec(readFileSync('supabase/seed.sql', 'utf8'));
 const as = (id: string, role = 'authenticated') => db.exec(`reset role; set test.uid = '${id}'; set role ${role};`);
 const admin = (sql: string) => db.exec(`reset role; ${sql}; set role authenticated;`);
@@ -109,4 +110,37 @@ test('trophy cards', async () => {
   await assert.rejects(put(`${B}/${uuid(1)}.jpg`), /row-level security/);
   await as(A);
   assert.equal((await db.query('delete from public.trophy_cards where id = $1', [card.id])).affectedRows, 1);
+});
+
+test('Pro keys', async () => {
+  await db.exec('reset role');
+  const keys = (await db.query<any>('select k from private.make_keys(3) k')).rows.map((r) => r.k);
+  for (const k of keys) assert.match(k, /^SRANK-[A-HJKMNP-Z2-9]{6}-[A-HJKMNP-Z2-9]{6}$/);
+  assert.equal(new Set(keys).size, 3);
+  const redeem = async (k: string) => (await db.query<any>('select public.redeem_activation_key($1) r', [k])).rows[0].r;
+  const C = '00000000-0000-4000-8000-00000000000c';
+  await admin(`insert into auth.users values ('${C}', '{}'), ('00000000-0000-4000-8000-00000000000d', '{}')`);
+  await as(C);
+  await scan(20, 'canon-ixus'); await scan(21, 'gba-sp');
+  for (const n of [20, 21]) await db.query('select public.save_card($1, 5)', [uuid(n)]);
+  const cards = () => db.query<any>('select item_title, est_value_min, preview from public.trophy_cards order by item_title').then((r) => r.rows);
+  assert.deepEqual((await cards()).map((c) => [c.est_value_min, c.preview]), [[3200, true], [null, false]]);
+  await assert.rejects(db.query(`select public.set_theme('SHADOW_MONARCH')`), /PRO_ONLY/);
+  assert.equal((await redeem('SRANK-AAAAAA-AAAAAA')).outcome, 'BAD_KEY');
+  let r = await redeem(` ${keys[0].toLowerCase()} `);
+  assert.deepEqual([r.outcome, r.status.isPro, r.status.scansLeft], ['OK', true, null]);
+  assert.equal((await cards())[1].est_value_min, 4000, 'earlier finds open up');
+  assert.ok((await status()).recent.every((x: any) => !x.locked));
+  assert.equal((await redeem(keys[1])).outcome, 'ALREADY_PRO', 'a second key is not wasted');
+  assert.equal((await db.query<any>(`select public.set_theme('SHADOW_MONARCH') s`)).rows[0].s.theme, 'SHADOW_MONARCH');
+  await assert.rejects(db.query(`select public.set_theme('X')`), /known_theme/);
+  for (const sql of ['select * from public.activation_keys', 'update public.key_tries set tries = 0', 'select private.make_keys(1)'])
+    await assert.rejects(db.query(sql), /permission denied/, sql);
+
+  await as('00000000-0000-4000-8000-00000000000d');
+  assert.equal((await redeem(keys[0])).outcome, 'BAD_KEY', 'a key works once');
+  for (let i = 0; i < 9; i++) await redeem('guess');
+  assert.equal((await redeem(keys[1])).outcome, 'TOO_MANY_TRIES', 'guessing stops after 10 a day');
+  await as('', 'anon');
+  await assert.rejects(redeem(keys[1]), /permission denied/);
 });

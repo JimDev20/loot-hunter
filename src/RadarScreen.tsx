@@ -22,7 +22,7 @@ type Phase =
   | { at: 'weak'; scanId: string; match: Match; photo: string }
   | { at: 'done'; match: Match; photo: string; result: ScanResult; levelUp: number | null };
 
-export function RadarScreen({ status, backend, onStatus, openVault }: { status: Status; backend: Backend; onStatus: (s: Status) => void; openVault: () => void }) {
+export function RadarScreen({ status, backend, onStatus, goPro, openVault }: { status: Status; backend: Backend; goPro: () => void; onStatus: (s: Status) => void; openVault: () => void }) {
   const cam = useCamera();
   const view = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -133,7 +133,9 @@ export function RadarScreen({ status, backend, onStatus, openVault }: { status: 
             {['left-0 top-0 border-l-[3px] border-t-[3px]', 'right-0 top-0 border-r-[3px] border-t-[3px]', 'left-0 bottom-0 border-l-[3px] border-b-[3px]', 'right-0 bottom-0 border-r-[3px] border-b-[3px]']
               .map((c) => <i key={c} className={`absolute size-10 border-cyan ${c}`} />)}
           </div>
-          {phase.at === 'aim' && <p className="absolute inset-x-6 bottom-4 text-center">{empty ? 'No scans left today. They refill at midnight.' : 'Fill the frame with the model name, tag or barcode'}</p>}
+          {phase.at === 'aim' && <div className="absolute inset-x-6 bottom-4 text-center">{empty
+            ? <><p>No scans left today. They refill at midnight.</p><button onClick={goPro} className="py-1.5 text-cyan underline underline-offset-4">Unlock Pro</button></>
+            : <p>Fill the frame with the model name, tag or barcode</p>}</div>}
         </>}
         {!live && phase.at === 'aim' && <div className="absolute inset-x-6 top-[34%] space-y-4 text-center">
           {cam.state === 'starting' ? <p>Starting the camera</p> : <>
@@ -172,7 +174,7 @@ export function RadarScreen({ status, backend, onStatus, openVault }: { status: 
           <input type="range" min="1" max="3" step="0.1" value={cam.zoom} disabled={working} aria-label="Zoom" onChange={(e) => cam.setZoom(+e.target.value)} /></label>
       </div>
 
-      {phase.at === 'done' && <Appraisal {...phase} backend={backend} onClose={reset} onKept={openVault} />}
+      {phase.at === 'done' && <Appraisal {...phase} result={status.recent.find((r) => r.scanId === phase.result.scanId) ?? phase.result} backend={backend} goPro={goPro} onClose={reset} onKept={openVault} />}
     </div>
   );
 }
