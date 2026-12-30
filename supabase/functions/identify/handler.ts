@@ -32,7 +32,8 @@ export async function identify(req: Request, env: Env, items: Item[], http: type
   if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   const auth = req.headers.get('authorization');
   if (req.method !== 'POST' || !auth) return reply(401, { error: 'NOT_SIGNED_IN' });
-  const { image } = await req.json().catch(() => ({}));
+  if (Number(req.headers.get('content-length')) > 700_000) return reply(400, { error: 'BAD_IMAGE' });
+  const image = (await req.json().catch(() => null))?.image;
   if (typeof image !== 'string' || image.length > 600_000 || !/^[A-Za-z0-9+/]+=*$/.test(image)) return reply(400, { error: 'BAD_IMAGE' });
 
   // Runs as the signed-in hunter, so this also proves who is asking.
