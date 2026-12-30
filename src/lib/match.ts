@@ -31,7 +31,7 @@ function windows(text: string): Window[] {
   for (const line of text.split('\n')) {
     const w = words(line);
     for (let i = 0; i < w.length; i++)
-      for (let n = 1; n <= 5 && i + n <= w.length; n++) {
+      for (let n = 1; n <= 6 && i + n <= w.length; n++) {
         const part = w.slice(i, i + n);
         const raw = part.join(' ');
         if (!out.has(raw)) out.set(raw, { raw, key: canon(raw) });
@@ -127,7 +127,7 @@ export function indexCatalog(rows: CatalogRow[]): Catalog {
 }
 
 const BOOK_MARK = ['VOL', 'VOLUME', 'MANGA', 'COMIC', 'COMICS', 'SHONEN', 'SHONEN JUMP', 'SHOJO', 'VIZ', 'VIZ MEDIA', 'KODANSHA', 'TOKYOPOP', 'YEN PRESS', 'MARVEL', 'PLAYERS', 'BOARD GAME', 'AGES'].map(canon);
-const GAME_MARK = ['NINTENDO', 'GAMEBOY', 'GAME BOY', 'SEGA', 'PLAYSTATION', 'PS2', 'PSP', 'DREAMCAST', 'GAMECUBE', 'UMD', 'ADVANCE', 'SONY COMPUTER ENTERTAINMENT'].map(canon);
+const GAME_MARK = ['NINTENDO', 'GAMEBOY', 'GAME BOY', 'SEGA', 'PLAYSTATION', 'PS2', 'PSP', 'DREAMCAST', 'GAMECUBE', 'UMD', 'WII', 'XBOX', 'XBOX 360', 'PS3', 'PS4', 'NINTENDO DS', 'ATARI', 'NEO GEO', 'ADVANCE', 'SONY COMPUTER ENTERTAINMENT'].map(canon);
 
 /** Exact names only. A short model such as "C-300" counts only when its brand is readable too. */
 export function matchCatalog(text: string, c: Catalog, cls = 'ALL', fromAi = false): Match | null {
@@ -138,6 +138,11 @@ export function matchCatalog(text: string, c: Catalog, cls = 'ALL', fromAi = fal
   // An ordinary word counts only on a line of its own: "ONLY" is a brand, "HAND WASH ONLY" is not. Sizes such as "M" or "32" may follow.
   const alone = new Set(text.split('\n').flatMap((l) => { const w = words(l); return [w.join(' '), w.filter((x) => x.length > 1 && !/^(\d+|XL|XXL|UK|US|EU|EUR)$/.test(x)).join(' ')]; }));
   const tag = fromAi || words(text).filter((w) => w.length > 1).length <= 6; // little text: probably a brand tag
+  const fits = ([, , title, note, ordinary]: CatalogRow, w: Window) => {
+    if (ordinary) return tag && (fromAi || alone.has(w.raw)) && w.raw === words(title).join(' ');
+    const mark = note.startsWith('Game for') ? game : /^(Manga|Comic book|Board game)$/.test(note) ? book : true;
+    return mark || (w.key.length >= 16 && /\s\S+\s/.test(w.raw));
+  };
   let best: { e: Entry; read: string; score: number } | null = null;
   const offer = (e: Entry, read: string, score: number) => {
     if ((cls === 'ALL' || CLASSES[e.row[1]] === cls) && (!best || score > best.score)) best = { e, read, score };
@@ -145,7 +150,7 @@ export function matchCatalog(text: string, c: Catalog, cls = 'ALL', fromAi = fal
   for (const w of wins) {
     const e = c.full.get(w.key);
     // S and 5 look alike to the reader: "PIXELS" is not a "Pixel 5".
-    if (e && /\d/.test(w.raw) === /\d/.test(e.row[2]) && (!e.row[4] || (tag && alone.has(w.raw) && w.raw === words(e.row[2]).join(' '))) && (e.row[1] !== 4 || (e.row[3].startsWith('Game for') ? game : book) || (w.key.length >= 16 && /\s\S+\s/.test(w.raw)))) offer(e, w.raw, w.key.length + 1);
+    if (e && /\d/.test(w.raw) === /\d/.test(e.row[2]) && fits(e.row, w)) offer(e, w.raw, w.key.length + 1);
     const same = c.model.get(w.key) ?? [], [one, two] = same.filter((x) => seen.has(x.brand)), only = same.length === 1 ? same[0] : undefined;
     if (one && !two) offer(one, w.raw, w.key.length + one.brand.length);
     else if (only && w.key.length >= 7 && /[A-Z]{2}/.test(w.raw) && /\d{2}/.test(w.raw)) offer(only, w.raw, w.key.length);

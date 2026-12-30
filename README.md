@@ -4,7 +4,7 @@
 
 Scan secondhand finds with your phone, see what they are, and rank up as a hunter. It runs in the browser, so there is nothing to install. Sign in with Google to start.
 
-- Knows about 38,000 names: clothing, shoe and bag brands, watches, cameras, phones, audio, consoles, old games, toys, books, kitchenware, pens and tools. Scans of these are free and unlimited.
+- Knows about 58,000 names: clothing, shoe and bag brands, watches, cameras, phones, audio, consoles, old games, toys, books, music, films, sports teams, coins, kitchenware, pens and tools. Scans of these are free and unlimited.
 - When an item is not on the list, the hunter can choose the AI camera. The app never uses the AI by itself. Free hunters get 5 AI scans in total, Pro gets 15 a day.
 - 157 popular items have an estimated resale price in pesos. The others link to current and sold listings.
 - Keep finds in a private vault with what you paid and what you sold them for.
@@ -90,7 +90,7 @@ Once the database is live, also run the new `supabase/seed.sql` in the SQL Edito
 
 ## The catalogue
 
-`src/data/catalog.json` holds brand and model names from [Wikidata](https://www.wikidata.org), which is public domain (CC0). `data/brands.txt` adds about 2,500 brands by hand, those common in Philippine ukay-ukay first. The catalogue has no prices or photos, and rarity there is a guess from year, type and how sought-after a brand is. To add a brand, put its name in `data/brands.txt` and run `python scripts/catalog.py`. `python scripts/catalog.py --fetch` downloads everything again, then run `npm run assets` and the new `supabase/seed-catalog.sql`.
+`src/data/catalog.json` holds brand and model names from [Wikidata](https://www.wikidata.org), which is public domain (CC0). `data/brands.txt` adds about 3,300 names by hand, those common in Philippine ukay-ukay first. The catalogue has no prices or photos, and rarity there is a guess from year, type and how sought-after a brand is. To add a brand, put its name in `data/brands.txt` and run `python scripts/catalog.py`. `python scripts/catalog.py --fetch` downloads everything again, then run `npm run assets` and the new `supabase/seed-catalog.sql`.
 
 ## How it fits together
 

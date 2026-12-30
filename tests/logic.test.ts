@@ -52,14 +52,14 @@ test('in-app browsers', () => {
 
 const names = indexCatalog(JSON.parse(readFileSync('src/data/catalog.json', 'utf8')));
 test('catalogue finds exact models', () => {
-  assert.ok(names.size > 35000);
+  assert.ok(names.size > 55000);
   for (const [t, want] of [['NOKIA\n3310', 'Nokia 3310'], ['CASIO\nEX-Z750', 'Casio Exilim EX-Z750'], ['SONY\nMODEL NO. DCR-DVD115E', 'Sony DCR-DVD115E'], ['KENZO\nPARIS', 'Kenzo'],
-    ['HYSTERIC GLAMOUR\nMADE IN JAPAN', 'Hysteric Glamour'], ['GAP\nM', 'Gap'], ['NEXT UK 12', 'Next'], ['K2\nL', 'K2'], ['SO-EN\nMADE IN THE PHILIPPINES', 'So-En'], ['PLAINS & PRINTS', 'Plains & Prints'], ['BEAN POLE\nKOREA', 'Bean Pole'], ['LOWRYS FARM', 'Lowrys Farm'], ['GUESS\nW32 L34', 'Guess'], ['NORITAKE\nIVORY CHINA\nJAPAN', 'Noritake'], ['SEIKO 5\nAUTOMATIC', 'Seiko 5'], ['Naruto Vol. 3\nVIZ', 'Naruto'],
+    ['HYSTERIC GLAMOUR\nMADE IN JAPAN', 'Hysteric Glamour'], ['GAP\nM', 'Gap'], ['NEXT UK 12', 'Next'], ['METALLICA', 'Metallica'], ['ERASERHEADS', 'Eraserheads'], ['PS3\nUNCHARTED 2 AMONG THIEVES', 'Uncharted 2: Among Thieves'], ['REPUBLIKA NG PILIPINAS', 'Republika ng Pilipinas'], ['CANON\nAE-1', 'Canon AE-1'], ['K2\nL', 'K2'], ['SO-EN\nMADE IN THE PHILIPPINES', 'So-En'], ['PLAINS & PRINTS', 'Plains & Prints'], ['BEAN POLE\nKOREA', 'Bean Pole'], ['LOWRYS FARM', 'Lowrys Farm'], ['GUESS\nW32 L34', 'Guess'], ['NORITAKE\nIVORY CHINA\nJAPAN', 'Noritake'], ['SEIKO 5\nAUTOMATIC', 'Seiko 5'], ['Naruto Vol. 3\nVIZ', 'Naruto'],
     ['GAME BOY ADVANCE\nGOLDEN SUN', 'Golden Sun'], ['Nintendo\nTETRIS', 'Tetris'], ['CASIO fx-99IES PLUS', 'Casio fx-991ES PLUS']] as const) assert.equal(matchCatalog(t, names)?.item.title, want, t);
   assert.equal(matchCatalog('Tetris', names, 'ALL', true)?.item.title, 'Tetris', 'the AI names a game without its box');
   assert.equal(matchCatalog('NOKIA 3310', names, 'APPAREL'), null, 'category filter');
 });
 test('catalogue makes no false finds', () => {
-  for (const t of ['', '3310', 'TETRIS', 'GOLDEN SUN', 'MADE IN CHINA', '100% COTTON\nMADE IN BANGLADESH\nXL', 'DIGITAL CAMERA 7.1 MEGA PIXELS', 'ZOOM LENS 3X', 'SONY', 'NOKIA', 'SALE 50% OFF', 'SERIAL NO 505517', 'MODEL A1239', 'TURNOVER', 'NARUTO', 'LOOKING FOR THE NEXT BIG SUPREME IDEA TO GUESS', 'THE PROJECT', 'HAND WASH ONLY COOL IRON', 'GOOD VIBES ONLY', 'XL\nX-LARGE', 'STAINLESS STEEL\nJAPAN', 'KEEP AWAY FROM FIRE'])
+  for (const t of ['', '3310', 'TETRIS', 'GOLDEN SUN', 'MADE IN CHINA', '100% COTTON\nMADE IN BANGLADESH\nXL', 'DIGITAL CAMERA 7.1 MEGA PIXELS', 'ZOOM LENS 3X', 'SONY', 'NOKIA', 'SALE 50% OFF', 'SERIAL NO 505517', 'MODEL A1239', 'TURNOVER', 'NARUTO', 'LOOKING FOR THE NEXT BIG SUPREME IDEA TO GUESS', 'THE PROJECT', 'HAND WASH ONLY COOL IRON', 'GOOD VIBES ONLY', 'NEW YORK', 'GREATEST HITS', 'SIDE A', 'SHELL COTTON\nLINING POLYESTER', 'MERRY CHRISTMAS', 'LIVE LAUGH LOVE', 'DRY CLEAN ONLY', 'QUEEN SIZE BED SHEET', 'XL\nX-LARGE', 'STAINLESS STEEL\nJAPAN', 'KEEP AWAY FROM FIRE'])
     assert.equal(matchCatalog(t, names)?.item.title ?? null, null, t);
 });

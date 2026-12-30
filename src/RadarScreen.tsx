@@ -15,7 +15,7 @@ let catalog: Promise<Catalog> | undefined;
 /** Large, so it loads after the camera opens. Without it the short list still works. */
 const loadCatalog = () => (catalog ??= import('./data/catalog.json').then((m) => indexCatalog(m.default as CatalogRow[]))
   .catch((e) => { catalog = undefined; throw e; }));
-const FILTERS: [('ALL' | LootClass), string][] = [['ALL', 'All'], ['DIGICAMS', 'Digicams'], ['RETRO TECH', 'Retro tech'], ['APPAREL', 'Apparel'], ['TOYS', 'Toys and cards'], ['BOOKS', 'Books and games'], ['HOME', 'Home and tools']];
+const FILTERS: [('ALL' | LootClass), string][] = [['ALL', 'All'], ['DIGICAMS', 'Digicams'], ['RETRO TECH', 'Retro tech'], ['APPAREL', 'Apparel'], ['TOYS', 'Toys and cards'], ['BOOKS', 'Books, music and games'], ['HOME', 'Home and tools']];
 const STEPS = ['Cropping the frame', 'Reading the item', 'Appraising rarity'];
 const aiCount = (n: number) => `${n} left`;
 
