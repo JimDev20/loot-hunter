@@ -135,6 +135,8 @@ export function matchCatalog(text: string, c: Catalog, cls = 'ALL', fromAi = fal
   // "Choplifter" or "Golden Sun" may be printed on anything, so a short game title needs a console name beside it.
   const game = fromAi || GAME_MARK.some((m) => seen.has(m));
   const book = fromAi || BOOK_MARK.some((m) => seen.has(m));
+  // An ordinary word counts only on a line of its own: "ONLY" is a brand, "HAND WASH ONLY" is not. Sizes such as "M" or "32" may follow.
+  const alone = new Set(text.split('\n').flatMap((l) => { const w = words(l); return [w.join(' '), w.filter((x) => x.length > 1 && !/^(\d+|XL|XXL|UK|US|EU|EUR)$/.test(x)).join(' ')]; }));
   const tag = fromAi || words(text).filter((w) => w.length > 1).length <= 6; // little text: probably a brand tag
   let best: { e: Entry; read: string; score: number } | null = null;
   const offer = (e: Entry, read: string, score: number) => {
@@ -143,7 +145,7 @@ export function matchCatalog(text: string, c: Catalog, cls = 'ALL', fromAi = fal
   for (const w of wins) {
     const e = c.full.get(w.key);
     // S and 5 look alike to the reader: "PIXELS" is not a "Pixel 5".
-    if (e && /\d/.test(w.raw) === /\d/.test(e.row[2]) && (!e.row[4] || (tag && w.raw === words(e.row[2]).join(' '))) && (e.row[1] !== 4 || (e.row[3].startsWith('Game for') ? game : book) || (w.key.length >= 16 && /\s\S+\s/.test(w.raw)))) offer(e, w.raw, w.key.length + 1);
+    if (e && /\d/.test(w.raw) === /\d/.test(e.row[2]) && (!e.row[4] || (tag && alone.has(w.raw) && w.raw === words(e.row[2]).join(' '))) && (e.row[1] !== 4 || (e.row[3].startsWith('Game for') ? game : book) || (w.key.length >= 16 && /\s\S+\s/.test(w.raw)))) offer(e, w.raw, w.key.length + 1);
     const same = c.model.get(w.key) ?? [], [one, two] = same.filter((x) => seen.has(x.brand)), only = same.length === 1 ? same[0] : undefined;
     if (one && !two) offer(one, w.raw, w.key.length + one.brand.length);
     else if (only && w.key.length >= 7 && /[A-Z]{2}/.test(w.raw) && /\d{2}/.test(w.raw)) offer(only, w.raw, w.key.length);
