@@ -56,7 +56,7 @@ try {
   if (half !== 'live') {
   const ctx = await browser.newContext(phone);
   const p = await open(ctx, demoUrl);
-  await step('status shows a new hunter with 5 scans', async () => { await p.getByText('5 scans left').waitFor(); await shot(p, '1-status'); });
+  await step('status shows a new hunter with 5 AI scans', async () => { await p.getByText(/5 AI scans left/).waitFor(); await shot(p, '1-status'); });
   await step('camera scan reads IXUS 70 and shows the free preview', async () => {
     await p.getByRole('button', { name: 'Open radar' }).click();
     const shutter = p.getByRole('button', { name: 'Capture and appraise' });
@@ -84,13 +84,13 @@ try {
     await p.getByText('Finds you keep are stored here').waitFor(); await shot(p, '14-vault-empty');
     await p.getByRole('button', { name: 'Open radar' }).click();
     await p.waitForFunction(() => document.querySelector('video')?.videoWidth > 0);
-    await p.getByText('4 scans left').waitFor();
+    await p.getByText('5 AI scans left').waitFor();
   });
   await step('a second capture works with the same reader, price now locked', async () => {
     await p.getByRole('button', { name: 'Capture and appraise' }).click();
     await p.getByText('Hidden on the free plan').waitFor({ timeout: 30000 });
     await p.keyboard.press('Escape');
-    await p.getByText('3 scans left').waitFor();
+    await p.getByText('5 AI scans left').waitFor();
   });
   await step('leaving the radar stops every camera track', async () => {
     await p.getByRole('button', { name: 'Status', exact: true }).click();
@@ -110,7 +110,7 @@ try {
     await q.setInputFiles('input[type=file]', 'tests/fixtures/no-match.png');
     await q.getByText('No match found').waitFor({ timeout: 45000 }); await shot(q, '6-nomatch');
     await q.getByRole('button', { name: 'Try again' }).click();
-    await q.getByText('5 scans left').waitFor();
+    await q.getByText(/5 AI scans left/).waitFor();
   });
   await noCam.close();
 
@@ -123,8 +123,8 @@ try {
   if (half !== 'demo') {
   const live = await browser.newContext(phone);
   const seen = seenIds, aiCalls = [];
-  let aiAnswer = { itemId: null, name: 'Casio F-91W watch' };
-  const base = { code: 'HNT-TEST', name: 'Test', level: 1, rank: 'E-RANK', xp: 0, levelStart: 0, levelEnd: 100, isPro: false, previewUsed: false, scansLeft: 5, quests: [], recent: [] };
+  let aiAnswer = { itemId: null, name: 'Zenobia Q77 watch' };
+  const base = { code: 'HNT-TEST', name: 'Test', level: 1, rank: 'E-RANK', xp: 0, levelStart: 0, levelEnd: 100, isPro: false, previewUsed: false, aiLeft: 5, quests: [], recent: [] };
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' };
   await live.route('http://db.test/**', async (r) => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 200, headers: cors });
@@ -132,7 +132,7 @@ try {
     if (r.request().url().endsWith('hunter_status')) return r.fulfill({ json: base, headers: cors });
     const id = r.request().postDataJSON().p_scan_uuid; seen.push(id);
     if (seen.length === 1) return; // never answers: 1-bar signal
-    return r.fulfill({ headers: cors, json: { result: { scanId: id, itemId: 'canon-ixus', rarity: 'RARE', xp: 120, questXp: 0, preview: true, locked: false, min: 1, max: 2 }, status: { ...base, scansLeft: 4 } } });
+    return r.fulfill({ headers: cors, json: { result: { scanId: id, itemId: 'canon-ixus', rarity: 'RARE', xp: 120, questXp: 0, preview: true, locked: false, min: 1, max: 2 }, status: { ...base, aiLeft: 5 } } });
   });
   let l = await open(live, liveUrl);
   await step('live build asks for Google sign-in', async () => { await l.getByRole('button', { name: 'Continue with Google' }).waitFor(); await shot(l, '8-signin'); });
@@ -152,9 +152,9 @@ try {
     assert.equal(aiCalls.length, 0, 'an exact model number does not spend an AI call');
     await l.getByRole('button', { name: 'Discard and retake' }).click();
   });
-  await step('photo AI names an item outside the list, no scan used', async () => {
+  await step('photo AI names an item outside the list', async () => {
     await l.setInputFiles('input[type=file]', 'tests/fixtures/no-match.png');
-    await l.getByText('This looks like Casio F-91W watch').waitFor({ timeout: 15000 }); await shot(l, '10-ai-unknown');
+    await l.getByText('This looks like Zenobia Q77 watch').waitFor({ timeout: 15000 }); await shot(l, '10-ai-unknown');
     assert.equal(seen.length, 2);
     await l.getByRole('button', { name: 'Try again' }).click();
   });

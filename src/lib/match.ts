@@ -8,6 +8,8 @@ export type LootItem = {
   /** Text that only counts when one of the context words is also visible. */
   weak?: [string, string[]][];
   barcodes?: string[];
+  /** From the catalogue: rarity follows from the year, and there is no price. */
+  byAge?: boolean;
 };
 /** `sure` means the exact code was read, not a similar word. `by` tells how the item was found. */
 export type Match = { item: LootItem; read: string; sure: boolean; by: 'text' | 'barcode' | 'ai' };
@@ -94,4 +96,56 @@ export function matchBarcode(code: string, items: LootItem[], cls = 'ALL'): Matc
   if (digits.length < 12) return null;
   const item = items.find((i) => (cls === 'ALL' || i.cls === cls) && i.barcodes?.some((p) => digits.startsWith(p)));
   return item ? { item, read: digits, sure: true, by: 'barcode' } : null;
+}
+
+/** One catalogue line: id, class number, name, note. */
+export type CatalogRow = [string, number, string, string];
+const CLASSES: LootClass[] = ['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS'];
+type Entry = { row: CatalogRow; brand: string };
+export type Catalog = { full: Map<string, Entry>; model: Map<string, Entry[]>; size: number };
+
+/** Thousands of names, so they are looked up instead of compared one by one. */
+export function indexCatalog(rows: CatalogRow[]): Catalog {
+  const first = new Map<string, number>();
+  for (const r of rows) { const b = words(r[2])[0] ?? ''; first.set(b, (first.get(b) ?? 0) + 1); }
+  const full: Catalog['full'] = new Map(), model: Catalog['model'] = new Map();
+  for (const row of rows) {
+    const w = words(row[2]);
+    const known = w.length > 1 && first.get(w[0]!)! >= 3 && row[1] < 2;
+    const e = { row, brand: known ? canon(w[0]!) : '' };
+    const key = canon(row[2]);
+    if (!full.has(key)) full.set(key, e);
+    // "Olympus Camedia C-2000" is often printed with the brand somewhere else.
+    for (let i = 1; known && i < w.length; i++) {
+      const rest = w.slice(i).join('');
+      if (!/\d/.test(rest)) break;
+      const k = canon(rest);
+      if (k.length >= 3) model.set(k, [...(model.get(k) ?? []), e]);
+    }
+  }
+  return { full, model, size: rows.length };
+}
+
+const GAME_MARK = ['NINTENDO', 'GAMEBOY', 'GAME BOY', 'SEGA', 'PLAYSTATION', 'PS2', 'PSP', 'DREAMCAST', 'GAMECUBE', 'UMD', 'ADVANCE', 'SONY COMPUTER ENTERTAINMENT'].map(canon);
+
+/** Exact names only. A short model such as "C-300" counts only when its brand is readable too. */
+export function matchCatalog(text: string, c: Catalog, cls = 'ALL', fromAi = false): Match | null {
+  const wins = windows(text), seen = new Set(wins.map((w) => w.key));
+  // "Choplifter" or "Golden Sun" may be printed on anything, so a short game title needs a console name beside it.
+  const game = fromAi || GAME_MARK.some((m) => seen.has(m));
+  let best: { e: Entry; read: string; score: number } | null = null;
+  const offer = (e: Entry, read: string, score: number) => {
+    if ((cls === 'ALL' || CLASSES[e.row[1]] === cls) && (!best || score > best.score)) best = { e, read, score };
+  };
+  for (const w of wins) {
+    const e = c.full.get(w.key);
+    // S and 5 look alike to the reader: "PIXELS" is not a "Pixel 5".
+    if (e && /\d/.test(w.raw) === /\d/.test(e.row[2]) && (e.row[1] !== 4 || game || (w.key.length >= 16 && /\s\S+\s/.test(w.raw)))) offer(e, w.raw, w.key.length + 1);
+    const same = c.model.get(w.key) ?? [], [one, two] = same.filter((x) => seen.has(x.brand)), only = same.length === 1 ? same[0] : undefined;
+    if (one && !two) offer(one, w.raw, w.key.length + one.brand.length);
+    else if (only && w.key.length >= 7 && /[A-Z]{2}/.test(w.raw) && /\d{2}/.test(w.raw)) offer(only, w.raw, w.key.length);
+  }
+  if (!best) return null;
+  const { e: { row }, read } = best as { e: Entry; read: string };
+  return { item: { id: row[0], cls: CLASSES[row[1]]!, title: row[2], note: row[3], codes: [], byAge: true }, read, sure: true, by: 'text' };
 }

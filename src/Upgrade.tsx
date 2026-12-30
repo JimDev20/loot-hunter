@@ -3,7 +3,7 @@ import type { Backend, Status, Theme } from './lib/backend';
 import { GCASH_QR, KOFI_SHOP_URL, PRO_PRICE, SUPPORT_URL } from './config';
 import { Btn } from './App';
 
-const PERKS = ['Unlimited scans every day', 'Prices for every uncommon, rare and mythic find, earlier ones too', 'A ready-to-paste listing for any card', 'Shadow Monarch colours and holographic borders on mythic cards'];
+const PERKS = ['15 photo AI scans every day, for items not on our list', 'Prices for every uncommon, rare and mythic find, earlier ones too', 'A ready-to-paste listing for any card', 'Shadow Monarch colours and holographic borders on mythic cards'];
 const WRONG = {
   BAD_KEY: 'That key is not valid or was already used. Check each letter and try again.',
   TOO_MANY_TRIES: 'Too many tries today. You can try again after midnight.',

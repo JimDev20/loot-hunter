@@ -19,7 +19,9 @@ await db.exec(`create schema storage; grant usage on schema storage to authentic
   grant select, insert, delete on storage.objects to authenticated;`);
 await db.exec(readFileSync('supabase/migrations/003_vault.sql', 'utf8'));
 await db.exec(readFileSync('supabase/migrations/004_pro.sql', 'utf8'));
+await db.exec(readFileSync('supabase/migrations/005_catalog.sql', 'utf8'));
 await db.exec(readFileSync('supabase/seed.sql', 'utf8'));
+await db.exec(`insert into public.loot_items (id, loot_class, title, rarity) values ('q1234567', 'RETRO TECH', 'Test Phone 9', 'UNCOMMON')`);
 const as = (id: string, role = 'authenticated') => db.exec(`reset role; set test.uid = '${id}'; set role ${role};`);
 const admin = (sql: string) => db.exec(`reset role; ${sql}; set role authenticated;`);
 const status = async () => (await db.query<any>('select public.hunter_status() s')).rows[0].s;
@@ -29,33 +31,43 @@ test('scan rules', async () => {
   await as(A);
   let s = await status();
   assert.match(s.code, /^HNT-[A-Z2-9]{4}$/);
-  assert.deepEqual([s.name, s.level, s.rank, s.scansLeft], ['Test A', 1, 'E-RANK', 5]);
+  assert.deepEqual([s.name, s.level, s.rank, s.aiLeft], ['Test A', 1, 'E-RANK', 5]);
 
   let r = await scan(1, 'canon-ixus');
   assert.deepEqual([r.result.preview, r.result.min, r.result.xp, r.result.questXp], [true, 3200, 120, 100]);
-  assert.deepEqual([r.status.scansLeft, r.status.xp, r.status.level], [4, 220, 2]);
+  assert.deepEqual([r.status.aiLeft, r.status.xp, r.status.level], [5, 220, 2], 'a list scan uses no AI');
 
   r = await scan(1, 'canon-ixus');
-  assert.deepEqual([r.status.scansLeft, r.status.xp], [4, 220], 'a repeated scan_uuid costs nothing');
+  assert.equal(r.status.xp, 220, 'a repeated scan_uuid counts once');
 
   await assert.rejects(scan(2, 'nope'), /UNKNOWN_ITEM/);
-  assert.equal((await status()).scansLeft, 4, 'a failed scan costs nothing');
 
   r = await scan(3, 'gba-sp');
   assert.deepEqual([r.result.locked, r.result.min, r.result.max], [true, null, null], 'the preview works once');
   r = await scan(4, 'lego');
   assert.deepEqual([r.result.locked, r.result.questXp], [false, 60]);
   assert.equal((await scan(5, 'lego')).result.xp, 0, 'same item gives XP once a day');
-  assert.equal((await scan(6, 'carhartt')).status.scansLeft, 0);
-  await assert.rejects(scan(7, 'lego'), /DAILY_LIMIT/);
+  for (let i = 200; i < 220; i++) await scan(i, 'lego');
 
-  await admin(`update public.hunter_profiles set last_scan_date = last_scan_date - 1 where id = '${A}'`);
+  r = await scan(6, 'q1234567');
+  assert.deepEqual([r.result.title, r.result.locked, r.result.min, r.result.rarity], ['Test Phone 9', false, null, 'UNCOMMON'], 'no price is shown as no price, not as a locked one');
+
+  const many = (await admin(`select id from public.loot_items where value_min is not null order by id desc limit 30`))[1]!.rows.map((x: any) => x.id);
+  const xp: number[] = [];
+  await as(A);
+  for (const [i, id] of many.entries()) xp.push((await scan(100 + i, id)).result.xp);
+  assert.equal(xp.at(-1), 0, '20 items a day give XP');
+  await admin(`insert into public.scan_log (scan_uuid, user_id, item_id, scan_date, result) select gen_random_uuid(), '${A}', 'lego', p.last_scan_date, '{}' from public.hunter_profiles p, generate_series(1, 300) where p.id = '${A}'`);
+  await as(A);
+  await assert.rejects(scan(7, 'lego'), /DAILY_LIMIT/, 'a script is stopped');
+
+  await admin(`update public.hunter_profiles set last_scan_date = last_scan_date - 1 where id = '${A}'; update public.scan_log set scan_date = scan_date - 1`);
   s = await status();
-  assert.equal(s.scansLeft, 5, 'resets on a new Manila day');
+  assert.equal(s.quests[0].done, false, 'quests start again on a new Manila day');
 
   await admin(`update public.hunter_profiles set is_pro = true, scans_today = 99 where id = '${A}'`);
   r = await scan(8, 'gba-sp');
-  assert.deepEqual([r.status.scansLeft, r.result.min], [null, 4000]);
+  assert.deepEqual([r.status.aiLeft, r.result.min], [15, 4000]);
 });
 
 test('levels and ranks', async () => {
@@ -80,9 +92,16 @@ test('browsers cannot cheat', async () => {
 test('photo AI allowance', async () => {
   const claim = async () => (await db.query<any>('select public.claim_ai_call() ok')).rows[0].ok;
   await as(B);
+  for (let i = 0; i < 5; i++) assert.equal(await claim(), true);
+  assert.equal(await claim(), false, '5 in total on the free plan');
+  await admin(`update public.ai_usage set day = day - 1; update public.hunter_profiles set last_scan_date = last_scan_date - 1`);
+  await as(B);
+  assert.deepEqual([await claim(), (await status()).aiLeft], [false, 0], 'the free ones do not come back the next day');
+  await assert.rejects(db.query('update public.hunter_profiles set ai_free_used = 0'), /permission denied/);
+  await as(A); // Pro
   for (let i = 0; i < 15; i++) assert.equal(await claim(), true);
-  assert.equal(await claim(), false, '15 a day for one hunter');
-  await admin(`update public.ai_usage set calls = 300`);
+  assert.deepEqual([await claim(), (await status()).aiLeft], [false, 0], '15 a day with Pro');
+  await admin(`update public.ai_usage set calls = 0; insert into public.ai_usage values ((now() at time zone 'UTC')::date, '${B}', 300)`);
   await as(A);
   assert.equal(await claim(), false, '300 a day for everyone');
   await assert.rejects(db.query('update public.ai_usage set calls = 0'), /permission denied/);
@@ -128,7 +147,7 @@ test('Pro keys', async () => {
   await assert.rejects(db.query(`select public.set_theme('SHADOW_MONARCH')`), /PRO_ONLY/);
   assert.equal((await redeem('SRANK-AAAAAA-AAAAAA')).outcome, 'BAD_KEY');
   let r = await redeem(` ${keys[0].toLowerCase()} `);
-  assert.deepEqual([r.outcome, r.status.isPro, r.status.scansLeft], ['OK', true, null]);
+  assert.deepEqual([r.outcome, r.status.isPro, r.status.aiLeft], ['OK', true, 15]);
   assert.equal((await cards())[1].est_value_min, 4000, 'earlier finds open up');
   assert.ok((await status()).recent.every((x: any) => !x.locked));
   assert.equal((await redeem(keys[1])).outcome, 'ALREADY_PRO', 'a second key is not wasted');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { canon, matchBarcode, matchText } from '../src/lib/match.ts';
+import { canon, indexCatalog, matchBarcode, matchCatalog, matchText } from '../src/lib/match.ts';
 import { cropRect } from '../src/lib/crop.ts';
 import { isInAppBrowser } from '../src/lib/env.ts';
 
@@ -48,4 +48,17 @@ test('in-app browsers', () => {
   assert.ok(isInAppBrowser('Mozilla/5.0 (Linux; Android 14) [FB_IAB/Orca-Android;FBAV/450.0]'));
   assert.ok(isInAppBrowser('Mozilla/5.0 (iPhone) Instagram 300.0'));
   assert.ok(!isInAppBrowser('Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile Safari/537.36'));
+});
+
+const names = indexCatalog(JSON.parse(readFileSync('src/data/catalog.json', 'utf8')));
+test('catalogue finds exact models', () => {
+  assert.ok(names.size > 20000);
+  for (const [t, want] of [['NOKIA\n3310', 'Nokia 3310'], ['CASIO\nEX-Z750', 'Casio Exilim EX-Z750'], ['SONY\nMODEL NO. DCR-DVD115E', 'Sony DCR-DVD115E'], ['KENZO\nPARIS', 'Kenzo'],
+    ['GAME BOY ADVANCE\nGOLDEN SUN', 'Golden Sun'], ['Nintendo\nTETRIS', 'Tetris'], ['CASIO fx-99IES PLUS', 'Casio fx-991ES PLUS']] as const) assert.equal(matchCatalog(t, names)?.item.title, want, t);
+  assert.equal(matchCatalog('Tetris', names, 'ALL', true)?.item.title, 'Tetris', 'the AI names a game without its box');
+  assert.equal(matchCatalog('NOKIA 3310', names, 'APPAREL'), null, 'category filter');
+});
+test('catalogue makes no false finds', () => {
+  for (const t of ['', '3310', 'TETRIS', 'GOLDEN SUN', 'MADE IN CHINA', '100% COTTON\nMADE IN BANGLADESH\nXL', 'DIGITAL CAMERA 7.1 MEGA PIXELS', 'ZOOM LENS 3X', 'SONY', 'NOKIA', 'SALE 50% OFF', 'SERIAL NO 505517', 'MODEL A1239', 'SUPREME', 'TURNOVER', 'KEEP AWAY FROM FIRE'])
+    assert.equal(matchCatalog(t, names)?.item.title ?? null, null, t);
 });

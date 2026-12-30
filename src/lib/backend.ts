@@ -1,13 +1,13 @@
 export type Rarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'MYTHIC';
 export type ScanResult = {
-  scanId: string; itemId: string; rarity: Rarity; xp: number; questXp: number;
+  scanId: string; itemId: string; title?: string; rarity: Rarity; xp: number; questXp: number;
   preview: boolean; locked: boolean; min: number | null; max: number | null;
 };
 export type Theme = 'SYSTEM_CYAN' | 'SHADOW_MONARCH';
 export type Redeemed = { outcome: 'OK' | 'BAD_KEY' | 'TOO_MANY_TRIES' | 'ALREADY_PRO'; status: Status };
 export type Status = {
   code: string; name: string; level: number; rank: string; xp: number; levelStart: number; levelEnd: number;
-  isPro: boolean; previewUsed: boolean; theme: Theme; scansLeft: number | null;
+  isPro: boolean; previewUsed: boolean; theme: Theme; /** Photo AI calls left: 5 in total on the free plan, 15 a day with Pro. */ aiLeft: number;
   quests: { id: 'first' | 'digicam' | 'three'; xp: number; done: boolean }[];
   recent: ScanResult[];
 };

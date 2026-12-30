@@ -9,7 +9,7 @@ export const RARITY: Record<Rarity, [string, string]> = {
   RARE: ['Rare', 'var(--color-rare)'], MYTHIC: ['Mythic', 'var(--color-mythic)'],
 };
 export const num = (n: number) => n.toLocaleString('en-US');
-export const scansText = (n: number | null) => (n === null ? 'Unlimited scans' : `${n} scan${n === 1 ? '' : 's'} left`);
+export const aiText = (n: number) => `${n} AI scan${n === 1 ? '' : 's'} left`;
 
 export function StatusScreen({ status: s, backend, onStatus, goPro, openRadar }: { status: Status; backend: Backend; onStatus: (s: Status) => void; goPro: () => void; openRadar: () => void }) {
   const letter = s.rank[0];
@@ -33,8 +33,8 @@ export function StatusScreen({ status: s, backend, onStatus, goPro, openRadar }:
       </div></section>
 
       <section className="my-5 flex items-center justify-between gap-4 px-0.5">
-        <div><h2 className="text-lg leading-tight font-semibold">{scansText(s.scansLeft)}</h2>{s.scansLeft !== null && <p className="text-[15px] text-mute">Refills at midnight</p>}</div>
-        {s.scansLeft !== null && <div className="flex gap-1.5" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={`h-3 w-7 -skew-x-[18deg] ${i < s.scansLeft! ? 'bg-cyan' : 'bg-[#1b2a41]'}`} />)}</div>}
+        <div><h2 className="text-lg leading-tight font-semibold">Unlimited scans</h2><p className="text-[15px] text-mute">{aiText(s.aiLeft)}{s.isPro ? ' today' : ', for items not on our list'}</p></div>
+        {!s.isPro && <div className="flex gap-1.5" aria-hidden>{[0, 1, 2, 3, 4].map((i) => <i key={i} className={`h-3 w-7 -skew-x-[18deg] ${i < s.aiLeft ? 'bg-cyan' : 'bg-[#1b2a41]'}`} />)}</div>}
       </section>
 
       <Btn onClick={openRadar}>Open radar</Btn>
@@ -56,7 +56,7 @@ export function StatusScreen({ status: s, backend, onStatus, goPro, openRadar }:
         <ul>{s.recent.map((r) => {
           const [label, color] = RARITY[r.rarity];
           return <li key={r.scanId} className="flex items-baseline justify-between gap-3 border-t border-[#1a2940] py-3">
-            <span>{loot.find((i) => i.id === r.itemId)?.title ?? r.itemId}</span><span className="text-[15px]" style={{ color }}>{label}</span></li>;
+            <span>{loot.find((i) => i.id === r.itemId)?.title ?? r.title ?? r.itemId}</span><span className="text-[15px]" style={{ color }}>{label}</span></li>;
         })}</ul>
       </section>}
 

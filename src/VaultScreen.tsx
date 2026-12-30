@@ -72,7 +72,7 @@ function Editor({ card, canList, goPro, backend, onClose, onChange }: { card: Ca
     <dialog ref={box} onClose={onClose} aria-labelledby="card" className="m-auto w-[calc(100%-36px)] max-w-[420px] overflow-y-auto bg-transparent text-ink backdrop:bg-void/85">
       <div className="cut opens" style={{ '--k': '20px', '--edge': RARITY[card.rarity][1] } as React.CSSProperties}>{writing ? <ListingMaker card={card} onBack={() => setWriting(false)} /> : <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <div><h2 id="card" tabIndex={-1} className="text-2xl leading-tight font-semibold">{card.title}</h2>
-          <p className="mt-1 text-mute">{card.min === null ? 'Estimated price hidden on the free plan' : `Estimated ₱${num(card.min)} to ₱${num(card.max!)}`}</p></div>
+          <p className="mt-1 text-mute">{card.min === null ? 'No price estimate on this card' : `Estimated ₱${num(card.min)} to ₱${num(card.max!)}`}</p></div>
         <PriceLinks title={card.title} />
         <Btn quiet onClick={() => (canList ? setWriting(true) : goPro())}>{canList ? 'Write a listing' : 'Write a listing with Pro'}</Btn>
         <PesoField label="What you paid" value={buy} onChange={setBuy} />

@@ -34,14 +34,16 @@ export function Appraisal({ match, photo, result: r, levelUp, backend, goPro, on
           <p className="mt-5 text-mute">Estimated resale price</p>
           {r.locked
             ? <div className="mt-1 text-lg"><p>Hidden on the free plan. Your one free price preview is used.</p><button type="button" onClick={goPro} className="py-1.5 text-cyan underline underline-offset-4">Unlock Pro</button></div>
-            : <p className="text-[34px] leading-tight font-semibold">₱{num(r.min!)} to ₱{num(r.max!)}</p>}
-          {!r.locked && <p className="text-mute">About {usd(r.min!)} to {usd(r.max!)}</p>}
+            : r.min === null ? <p className="mt-1 text-lg">We have no price for this model yet. Look at sold prices below.</p>
+            : <p className="text-[34px] leading-tight font-semibold">₱{num(r.min)} to ₱{num(r.max!)}</p>}
+          {r.min !== null && <p className="text-mute">About {usd(r.min!)} to {usd(r.max!)}</p>}
           {r.preview && <p className="mt-1 text-[15px]">This was your one free price preview. Keep the card and its listing is free too.</p>}
           <div className="mt-5"><PriceLinks title={match.item.title} /></div>
           <dl className="mt-5 space-y-2 border-t border-[#1d2d45] pt-4">
             <div className="flex justify-between gap-4"><dt className="text-mute">{match.by === 'ai' ? 'Seen by photo AI' : match.by === 'barcode' ? 'Barcode' : 'Text read'}</dt><dd className="text-right font-mono text-[15px] break-all">{match.read}</dd></div>
             {r.questXp > 0 && <div className="flex justify-between"><dt className="text-mute">Quest reward, included</dt><dd className="font-mono text-[15px]">+{r.questXp} XP</dd></div>}
-            {r.xp === 0 && <div className="text-mute">You already earned XP for this item today.</div>}
+            {match.item.byAge && <div className="text-mute">The rarity is a guess from its age and type, not from sales.</div>}
+            {r.xp === 0 && <div className="text-mute">No XP this time. Each item counts once a day, up to 20 items.</div>}
             {levelUp && <div className="flex justify-between text-cyan"><dt>Level up</dt><dd>Level {levelUp}</dd></div>}
           </dl>
         </div></div>

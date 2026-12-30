@@ -58,7 +58,7 @@ try {
   await btn('Close').click();
   console.log('ok  a key unlocks Pro, opens old prices and the theme');
 
-  await p.reload(); await p.getByText('Unlimited scans').waitFor();
+  await p.reload(); await p.getByText('15 AI scans left today').waitFor();
   assert.equal(await p.evaluate(() => document.documentElement.dataset.theme), 'SHADOW_MONARCH');
   assert.equal(await btn('Unlock Pro').count(), 0); await shot('7-status-pro');
   await btn('System cyan').click(); await p.waitForFunction(() => document.documentElement.dataset.theme === 'SYSTEM_CYAN');

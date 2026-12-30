@@ -1,6 +1,7 @@
 // Copies the OCR engine into public/ocr, and derives three files from data/loot.json:
 // the public list shipped to browsers (no rarity or prices), the list for the photo AI, and the database seed.
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { rarityByAge } from '../src/lib/age.ts';
 process.chdir(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 mkdirSync('public/ocr', { recursive: true });
 mkdirSync('src/data', { recursive: true });
@@ -33,4 +34,16 @@ insert into public.loot_items (id, loot_class, title, rarity, value_min, value_m
 ${loot.map((i) => `  (${[i.id, i.cls, i.title, i.rarity].map(q).join(', ')}, ${i.min}, ${i.max})`).join(',\n')}
 on conflict (id) do update set loot_class = excluded.loot_class, title = excluded.title,
   rarity = excluded.rarity, value_min = excluded.value_min, value_max = excluded.value_max;
+`);
+
+// Names from Wikidata, without prices. scripts/catalog.py makes this file.
+const CLASSES = ['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS'];
+const rows = JSON.parse(readFileSync('src/data/catalog.json', 'utf8'));
+for (const [id, c, title, note] of rows)
+  if (!/^q\d+$/.test(id) || seen.has(id) || !CLASSES[c] || !title || !note) { console.error('src/data/catalog.json, bad line', id); process.exit(1); }
+  else seen.add(id);
+writeFileSync('supabase/seed-catalog.sql', `-- Generated from src/data/catalog.json by scripts/prepare.mjs. Do not edit by hand.
+insert into public.loot_items (id, loot_class, title, rarity) values
+${rows.map(([id, c, title, note]) => `(${[id, CLASSES[c], title, rarityByAge(note)].map(q).join(',')})`).join(',\n')}
+on conflict (id) do update set loot_class = excluded.loot_class, title = excluded.title, rarity = excluded.rarity;
 `);
