@@ -91,7 +91,7 @@ function SignIn({ backend }: { backend: Backend }) {
     <p>Scan secondhand finds, see what they resell for, and rank up as a hunter.</p>
     <Btn onClick={() => backend.signIn().catch(() => setFailed(true))}>Continue with Google</Btn>
     {failed && <p role="alert">Google sign-in did not open. Check your connection and try again.</p>}
-    <p className="text-base text-mute">Scans of items on our list are free and unlimited, and you get 5 photo AI scans to try. Your phone reads the item first. If it is unsure, the framed photo goes to an AI service to identify it and is not kept there. Only finds you keep are saved, and only you can see them.</p>
+    <p className="text-base text-mute">Scans of items on our list are free and unlimited, and you get 5 photo AI scans to try. List scans stay on your phone. Only when you choose the AI camera does your photo go to an AI service, and it is not kept there. Only finds you keep are saved, and only you can see them.</p>
     <a href="privacy.html" className="text-base underline underline-offset-4">Privacy policy</a>
   </Center>;
 }

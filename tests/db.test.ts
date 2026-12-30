@@ -20,6 +20,7 @@ await db.exec(`create schema storage; grant usage on schema storage to authentic
 await db.exec(readFileSync('supabase/migrations/003_vault.sql', 'utf8'));
 await db.exec(readFileSync('supabase/migrations/004_pro.sql', 'utf8'));
 await db.exec(readFileSync('supabase/migrations/005_catalog.sql', 'utf8'));
+await db.exec(readFileSync('supabase/migrations/006_ai_count.sql', 'utf8'));
 await db.exec(readFileSync('supabase/seed.sql', 'utf8'));
 await db.exec(`insert into public.loot_items (id, loot_class, title, rarity) values ('q1234567', 'RETRO TECH', 'Test Phone 9', 'UNCOMMON')`);
 const as = (id: string, role = 'authenticated') => db.exec(`reset role; set test.uid = '${id}'; set role ${role};`);
@@ -92,7 +93,9 @@ test('browsers cannot cheat', async () => {
 test('photo AI allowance', async () => {
   const claim = async () => (await db.query<any>('select public.claim_ai_call() ok')).rows[0].ok;
   await as(B);
-  for (let i = 0; i < 5; i++) assert.equal(await claim(), true);
+  const answered = () => db.query('select public.count_ai_answer()');
+  assert.deepEqual([await claim(), (await status()).aiLeft], [true, 5], 'a failed AI call is not counted');
+  for (let i = 0; i < 5; i++) { assert.equal(await claim(), true); await answered(); }
   assert.equal(await claim(), false, '5 in total on the free plan');
   await admin(`update public.ai_usage set day = day - 1; update public.hunter_profiles set last_scan_date = last_scan_date - 1`);
   await as(B);

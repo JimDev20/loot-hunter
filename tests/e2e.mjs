@@ -84,13 +84,13 @@ try {
     await p.getByText('Finds you keep are stored here').waitFor(); await shot(p, '14-vault-empty');
     await p.getByRole('button', { name: 'Open radar' }).click();
     await p.waitForFunction(() => document.querySelector('video')?.videoWidth > 0);
-    await p.getByText('5 AI scans left').waitFor();
+    await p.getByText('Unlimited scans').waitFor();
   });
   await step('a second capture works with the same reader, price now locked', async () => {
     await p.getByRole('button', { name: 'Capture and appraise' }).click();
     await p.getByText('Hidden on the free plan').waitFor({ timeout: 30000 });
     await p.keyboard.press('Escape');
-    await p.getByText('5 AI scans left').waitFor();
+    await p.getByText('Unlimited scans').waitFor();
   });
   await step('leaving the radar stops every camera track', async () => {
     await p.getByRole('button', { name: 'Status', exact: true }).click();
@@ -108,9 +108,9 @@ try {
     await q.getByRole('button', { name: 'Open radar' }).click();
     await q.getByText('Camera access is off').waitFor(); await shot(q, '5-denied');
     await q.setInputFiles('input[type=file]', 'tests/fixtures/no-match.png');
-    await q.getByText('No match found').waitFor({ timeout: 45000 }); await shot(q, '6-nomatch');
-    await q.getByRole('button', { name: 'Try again' }).click();
-    await q.getByText(/5 AI scans left/).waitFor();
+    await q.getByText('Not on our list').waitFor({ timeout: 45000 }); await shot(q, '6-nomatch');
+    await q.getByRole('button', { name: /^Try again/ }).click();
+    await q.getByText('Unlimited scans').waitFor();
   });
   await noCam.close();
 
@@ -152,11 +152,16 @@ try {
     assert.equal(aiCalls.length, 0, 'an exact model number does not spend an AI call');
     await l.getByRole('button', { name: 'Discard and retake' }).click();
   });
-  await step('photo AI names an item outside the list', async () => {
+  await step('the list camera never calls the AI by itself', async () => {
     await l.setInputFiles('input[type=file]', 'tests/fixtures/no-match.png');
+    await l.getByText('Not on our list').waitFor({ timeout: 25000 }); await shot(l, '15-not-on-list');
+    assert.equal(aiCalls.length, 0);
+  });
+  await step('photo AI names an item outside the list', async () => {
+    await l.getByRole('button', { name: 'Ask the AI, 5 left' }).click();
     await l.getByText('This looks like Zenobia Q77 watch').waitFor({ timeout: 15000 }); await shot(l, '10-ai-unknown');
     assert.equal(seen.length, 2);
-    await l.getByRole('button', { name: 'Try again' }).click();
+    await l.getByRole('button', { name: 'Try again' }).click(); await l.waitForTimeout(300); await shot(l, '16-ai-camera');
   });
   await step('photo AI recognises an item with no readable model', async () => {
     aiAnswer = { itemId: 'sony-walkman', name: 'Sony Walkman' };

@@ -36,3 +36,10 @@ test('limits and bad input never reach the AI', async () => {
 test('an AI outage is reported so the phone can carry on alone', async () => {
   assert.equal((await run(Response.json(true), () => new Response('quota', { status: 429 }))).status, 503);
 });
+test('only an answer that names something is counted', async () => {
+  const counted = async (ai: () => Response) => (await run(Response.json(true), ai)).calls.some((c) => c.url.endsWith('/count_ai_answer'));
+  assert.equal(await counted(says('{"id":null,"name":"Rice cooker","sure":false}')), true);
+  assert.equal(await counted(says('{"id":null,"name":"","sure":false}')), false);
+  assert.equal(await counted(says('no idea')), false);
+  assert.equal(await counted(() => new Response('', { status: 500 })), false);
+});

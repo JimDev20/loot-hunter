@@ -37,9 +37,10 @@ export async function identify(req: Request, env: Env, items: Item[], http: type
   if (typeof image !== 'string' || image.length > 600_000 || !/^[A-Za-z0-9+/]+=*$/.test(image)) return reply(400, { error: 'BAD_IMAGE' });
 
   // Runs as the signed-in hunter, so this also proves who is asking.
-  const claim = await http(`${env.supabaseUrl}/rest/v1/rpc/claim_ai_call`, {
+  const rpc = (name: string) => http(`${env.supabaseUrl}/rest/v1/rpc/${name}`, {
     method: 'POST', headers: { authorization: auth, apikey: env.anonKey, 'content-type': 'application/json' }, body: '{}',
   });
+  const claim = await rpc('claim_ai_call');
   if (!claim.ok) return reply(401, { error: 'NOT_SIGNED_IN' });
   if ((await claim.json()) !== true) return reply(429, { error: 'AI_LIMIT' });
 
@@ -57,6 +58,9 @@ export async function identify(req: Request, env: Env, items: Item[], http: type
     if (!res.ok) { console.error('Workers AI', res.status, (await res.text()).slice(0, 300)); return reply(503, { error: 'AI_DOWN' }); }
     const { result } = await res.json();
     const answer = parseAnswer(String(result?.choices?.[0]?.message?.content ?? result?.response ?? ''), items);
-    return answer ? reply(200, answer) : reply(503, { error: 'AI_UNCLEAR' });
+    if (!answer) return reply(503, { error: 'AI_UNCLEAR' });
+    // Only an answer that names something uses one of the free scans.
+    if (answer.itemId || answer.name) { const n = await rpc('count_ai_answer'); if (!n.ok) console.error('count', n.status); }
+    return reply(200, answer);
   } catch (e) { console.error('Workers AI', String(e)); return reply(503, { error: 'AI_DOWN' }); }
 }

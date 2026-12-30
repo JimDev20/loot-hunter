@@ -9,7 +9,7 @@ const MANUAL: [string, string[]][] = [
   ['Before you pay', ['Open the price links on the result and look at sold prices, not asking prices.', 'Take away repairs, shipping and selling fees. What is left is your profit.', 'Test it in the shop: batteries in, power on, every button. Open zippers and look at the seams.']],
   ['Where the names hide', ['Cameras: the front, the lens ring and the sticker underneath.', 'Players and handhelds: the back cover, such as AGB-001 or A1019.', 'Clothes: the neck tag, the care label and the waist stamp.', 'Toys: under the foot or on the back. Books and games: the barcode and the first pages.']],
   ['Sell without trouble', ['Say every defect. Honest photos bring fewer returns.', 'Meet in a public place, and count the payment before handing the item over.', 'Do not sell fakes. If you are not sure it is original, do not list it as original.']],
-  ['Ranks', ['Common finds give 40 XP, uncommon 70, rare 120 and mythic 250. The same item counts once a day.', 'D-Rank starts at level 5, C at 15, B at 25, A at 40 and S at 60.', 'Up to 20 different items a day give XP. Scans of items on our list are unlimited.', 'The photo AI helps when an item is not on our list. Free hunters get 5 AI scans in total, Pro gets 15 a day.']],
+  ['Ranks', ['Common finds give 40 XP, uncommon 70, rare 120 and mythic 250. The same item counts once a day.', 'D-Rank starts at level 5, C at 15, B at 25, A at 40 and S at 60.', 'Up to 20 different items a day give XP. Scans of items on our list are unlimited.', 'The AI camera is for items that are not on our list. You choose when to use it. Free hunters get 5 AI scans in total, Pro gets 15 a day.']],
 ];
 const link = 'border border-[#3a5674] px-4 py-2 text-[15px]';
 
