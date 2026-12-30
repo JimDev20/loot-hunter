@@ -78,6 +78,7 @@ def add(r, cls, note, year=None):
     digits, first = bool(re.search(r'\d', title)), title.split()[0].lower() if title else ''
     why = ('repeat' if i in rows or key in names else
         'form' if not (4 <= len(key) and len(title) <= 60 and 1 <= len(words) <= 6) or len(key) < len(re.sub(r'[\W_]', '', title)) * .8 or re.search(r'CnAM|/|list of|prototype', title, re.I) else
+        'spec' if re.match(r'[\d.]+ ?(MP?|K|HD|mega\w*|x)\b', title, re.I) or re.fullmatch(r'[\d.,x]*\W*(digital|video|still|compact|mini|disposable|camera|camcorder|phone|zoom|\W|\d)+', title, re.I) else
         'series' if re.search(r'\bseries\b', title, re.I) else
         # One word: a brand such as "Kenzo". Several: "Golden Sun" could be printed anywhere, so names without a number must be long.
         'word' if not digits and len(words) == 1 and (len(key) < 5 or common[title.lower()] or title.upper() in PLACES or title.lower() in ORDINARY or cls == 3 and title.lower() not in ONE_WORD_TOYS) else
