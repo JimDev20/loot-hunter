@@ -17,10 +17,12 @@ export const CHECKS: Record<LootClass, string[]> = {
   APPAREL: ['No holes or tears', 'No stains', 'Zippers and buttons work', 'Tags are readable', 'Washed'],
   TOYS: ['Complete parts', 'No cracks or breaks', 'Paint and print are clean', 'Original box included'],
   BOOKS: ['Complete pages or disc', 'No writing inside', 'Spine or case is intact', 'No water damage'],
+  HOME: ['No chips or cracks', 'No rust or stains', 'Works as it should', 'Complete parts', 'Maker mark is readable'],
 };
 const TAGS: Record<LootClass, string> = {
   DIGICAMS: '#digicam #y2kcamera #digicamph', 'RETRO TECH': '#retrotech #retrogaming #y2k', APPAREL: '#vintage #ukayfinds #thriftph',
   TOYS: '#toycollectorph #collectibles #vintagetoys', BOOKS: '#booksph #collectibles #preloved',
+  HOME: '#vintagehome #preloved #thriftph',
 };
 
 /** The text to paste in a marketplace. Anything not ticked is told to the buyer, so the listing stays honest. */

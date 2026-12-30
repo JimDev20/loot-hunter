@@ -42,7 +42,7 @@ export function Appraisal({ match, photo, result: r, levelUp, backend, goPro, on
           <dl className="mt-5 space-y-2 border-t border-[#1d2d45] pt-4">
             <div className="flex justify-between gap-4"><dt className="text-mute">{match.by === 'ai' ? 'Seen by photo AI' : match.by === 'barcode' ? 'Barcode' : 'Text read'}</dt><dd className="text-right font-mono text-[15px] break-all">{match.read}</dd></div>
             {r.questXp > 0 && <div className="flex justify-between"><dt className="text-mute">Quest reward, included</dt><dd className="font-mono text-[15px]">+{r.questXp} XP</dd></div>}
-            {match.item.byAge && <div className="text-mute">The rarity is a guess from its age and type, not from sales.</div>}
+            {match.item.byAge && <div className="text-mute">The rarity is a guess from its age and brand, not from sales.</div>}
             {r.xp === 0 && <div className="text-mute">No XP this time. Each item counts once a day, up to 20 items.</div>}
             {levelUp && <div className="flex justify-between text-cyan"><dt>Level up</dt><dd>Level {levelUp}</dd></div>}
           </dl>

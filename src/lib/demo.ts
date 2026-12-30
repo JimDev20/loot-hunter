@@ -18,7 +18,7 @@ function load(): Save {
 type Item = { id: string; cls: string; title: string; rarity: string; min: number | null; max: number | null };
 let loot: Item[] = short;
 const find = (id: string) => loot.find((i) => i.id === id);
-const CLASSES = ['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS'];
+const CLASSES = ['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS', 'HOME'];
 /** Adds the catalogue the first time one of its items is needed. */
 async function known(id: string) {
   if (find(id)) return find(id)!;

@@ -1,6 +1,6 @@
 import Fuse from 'fuse.js';
 
-export type LootClass = 'DIGICAMS' | 'RETRO TECH' | 'APPAREL' | 'TOYS' | 'BOOKS';
+export type LootClass = 'DIGICAMS' | 'RETRO TECH' | 'APPAREL' | 'TOYS' | 'BOOKS' | 'HOME';
 export type LootItem = {
   id: string; cls: string; title: string; note: string;
   /** Printed text that identifies the item. A trailing * allows a model number after it. */
@@ -98,9 +98,9 @@ export function matchBarcode(code: string, items: LootItem[], cls = 'ALL'): Matc
   return item ? { item, read: digits, sure: true, by: 'barcode' } : null;
 }
 
-/** One catalogue line: id, class number, name, note. */
-export type CatalogRow = [string, number, string, string];
-const CLASSES: LootClass[] = ['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS'];
+/** One catalogue line: id, class number, name, note, and 1 when the name is an ordinary word such as "Guess". */
+export type CatalogRow = [string, number, string, string, number?];
+const CLASSES: LootClass[] = ['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS', 'HOME'];
 type Entry = { row: CatalogRow; brand: string };
 export type Catalog = { full: Map<string, Entry>; model: Map<string, Entry[]>; size: number };
 
@@ -126,6 +126,7 @@ export function indexCatalog(rows: CatalogRow[]): Catalog {
   return { full, model, size: rows.length };
 }
 
+const BOOK_MARK = ['VOL', 'VOLUME', 'MANGA', 'COMIC', 'COMICS', 'SHONEN', 'SHONEN JUMP', 'SHOJO', 'VIZ', 'VIZ MEDIA', 'KODANSHA', 'TOKYOPOP', 'YEN PRESS', 'MARVEL', 'PLAYERS', 'BOARD GAME', 'AGES'].map(canon);
 const GAME_MARK = ['NINTENDO', 'GAMEBOY', 'GAME BOY', 'SEGA', 'PLAYSTATION', 'PS2', 'PSP', 'DREAMCAST', 'GAMECUBE', 'UMD', 'ADVANCE', 'SONY COMPUTER ENTERTAINMENT'].map(canon);
 
 /** Exact names only. A short model such as "C-300" counts only when its brand is readable too. */
@@ -133,6 +134,8 @@ export function matchCatalog(text: string, c: Catalog, cls = 'ALL', fromAi = fal
   const wins = windows(text), seen = new Set(wins.map((w) => w.key));
   // "Choplifter" or "Golden Sun" may be printed on anything, so a short game title needs a console name beside it.
   const game = fromAi || GAME_MARK.some((m) => seen.has(m));
+  const book = fromAi || BOOK_MARK.some((m) => seen.has(m));
+  const tag = fromAi || words(text).filter((w) => w.length > 1).length <= 6; // little text: probably a brand tag
   let best: { e: Entry; read: string; score: number } | null = null;
   const offer = (e: Entry, read: string, score: number) => {
     if ((cls === 'ALL' || CLASSES[e.row[1]] === cls) && (!best || score > best.score)) best = { e, read, score };
@@ -140,7 +143,7 @@ export function matchCatalog(text: string, c: Catalog, cls = 'ALL', fromAi = fal
   for (const w of wins) {
     const e = c.full.get(w.key);
     // S and 5 look alike to the reader: "PIXELS" is not a "Pixel 5".
-    if (e && /\d/.test(w.raw) === /\d/.test(e.row[2]) && (e.row[1] !== 4 || game || (w.key.length >= 16 && /\s\S+\s/.test(w.raw)))) offer(e, w.raw, w.key.length + 1);
+    if (e && /\d/.test(w.raw) === /\d/.test(e.row[2]) && (!e.row[4] || (tag && w.raw === words(e.row[2]).join(' '))) && (e.row[1] !== 4 || (e.row[3].startsWith('Game for') ? game : book) || (w.key.length >= 16 && /\s\S+\s/.test(w.raw)))) offer(e, w.raw, w.key.length + 1);
     const same = c.model.get(w.key) ?? [], [one, two] = same.filter((x) => seen.has(x.brand)), only = same.length === 1 ? same[0] : undefined;
     if (one && !two) offer(one, w.raw, w.key.length + one.brand.length);
     else if (only && w.key.length >= 7 && /[A-Z]{2}/.test(w.raw) && /\d{2}/.test(w.raw)) offer(only, w.raw, w.key.length);

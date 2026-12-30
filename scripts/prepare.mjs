@@ -17,7 +17,7 @@ const seen = new Set();
 for (const i of loot) {
   const bad = !/^[a-z0-9-]+$/.test(i.id ?? '') ? 'id must be lowercase letters, numbers and dashes'
     : seen.has(i.id) ? 'this id is used twice'
-    : !['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS'].includes(i.cls) ? 'unknown cls'
+    : !['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS', 'HOME'].includes(i.cls) ? 'unknown cls'
     : !['COMMON', 'UNCOMMON', 'RARE', 'MYTHIC'].includes(i.rarity) ? 'unknown rarity'
     : !(Number.isInteger(i.min) && Number.isInteger(i.max) && 0 < i.min && i.min < i.max) ? 'min and max must be whole pesos, min lower than max'
     : !i.title || !i.note || !Array.isArray(i.codes) ? 'title, note and codes are required' : '';
@@ -36,11 +36,11 @@ on conflict (id) do update set loot_class = excluded.loot_class, title = exclude
   rarity = excluded.rarity, value_min = excluded.value_min, value_max = excluded.value_max;
 `);
 
-// Names from Wikidata, without prices. scripts/catalog.py makes this file.
-const CLASSES = ['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS'];
+// Names from Wikidata and data/brands.txt, without prices. scripts/catalog.py makes this file.
+const CLASSES = ['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS', 'HOME'];
 const rows = JSON.parse(readFileSync('src/data/catalog.json', 'utf8'));
 for (const [id, c, title, note] of rows)
-  if (!/^q\d+$/.test(id) || seen.has(id) || !CLASSES[c] || !title || !note) { console.error('src/data/catalog.json, bad line', id); process.exit(1); }
+  if (!/^(q\d+|h-[a-z0-9-]+)$/.test(id) || seen.has(id) || !CLASSES[c] || !title || !note) { console.error('src/data/catalog.json, bad line', id); process.exit(1); }
   else seen.add(id);
 writeFileSync('supabase/seed-catalog.sql', `-- Generated from src/data/catalog.json by scripts/prepare.mjs. Do not edit by hand.
 insert into public.loot_items (id, loot_class, title, rarity) values

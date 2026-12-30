@@ -1,5 +1,5 @@
-"""Makes src/data/catalog.json: brand and model names from Wikidata (public domain, CC0). No prices, no photos.
-Run:  python scripts/catalog.py [--fetch]     then  npm run assets
+"""Makes src/data/catalog.json: brand and model names from Wikidata (public domain, CC0) and data/brands.txt (added by hand). No prices, no photos.
+Run:  python scripts/catalog.py [--fetch | --more | --makers]     then  npm run assets
 --fetch downloads again (about 2 minutes, slow on purpose: Wikidata limits fast clients)."""
 import collections, glob, json, os, re, sys, time, unicodedata, urllib.parse, urllib.request
 os.chdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
@@ -47,7 +47,26 @@ def fetch():
     ask('games', f'SELECT ?i ?l ?p (MIN(YEAR(?d)) AS ?y) WHERE {{ VALUES ?p {{{ids(PLATFORMS)}}} ?i wdt:P400 ?p; wdt:P31 wd:Q7889; rdfs:label ?l. {LANG} OPTIONAL{{?i wdt:P577 ?d}} }} GROUP BY ?i ?l ?p')
     fetch_makers()
 
-if '--fetch' in sys.argv: fetch()
+# Makers and labels by what they sell: file name, industries, products.
+SELLS = {
+  'wear': (['Q11828862', 'Q12684', 'Q5915560', 'Q161928', 'Q57262277', 'Q57264543', 'Q768186', 'Q63346664'],
+           ['Q11460', 'Q22676', 'Q161928', 'Q645292', 'Q7580001', 'Q1065579', 'Q855691', 'Q217541', 'Q467505', 'Q5843', 'Q80151', 'Q1323314', 'Q5422874', 'Q96141153', 'Q83363', 'Q4388799', 'Q200814', 'Q178794', 'Q26965868', 'Q161439', 'Q2142903']),
+  'home': ([], ['Q130693', 'Q32489', 'Q851782', 'Q49013', 'Q875696', 'Q1521410', 'Q1327701', 'Q192401', 'Q1922981', 'Q46335', 'Q81944', 'Q20459', 'Q170544', 'Q102626', 'Q165447', 'Q1054671', 'Q2604618', 'Q1138737', 'Q13422881', 'Q11642', 'Q768186', 'Q15783', 'Q457689', 'Q11442']),
+  'sound': ([], ['Q570', 'Q34379', 'Q15190726', 'Q6607', 'Q26674', 'Q15328', 'Q192234']),
+  'play': ([], ['Q11422', 'Q1335161', 'Q168658'])}
+def fetch_more():
+    ids = lambda qs: ' '.join('wd:' + q for q in qs)
+    for name, (ind, prod) in SELLS.items():
+        for prop, qs in (('P452', ind), ('P1056', prod)):
+            if qs: ask(f'{name}_{prop}', f'SELECT ?i ?l ?n (GROUP_CONCAT(DISTINCT ?c; separator=" ") AS ?cs) (GROUP_CONCAT(DISTINCT ?k; separator=" ") AS ?ks) WHERE {{ VALUES ?c {{{ids(qs)}}} ?i wdt:{prop} ?c; rdfs:label ?l; wikibase:sitelinks ?n. {LANG} OPTIONAL{{?i wdt:P31 ?k}} }} GROUP BY ?i ?l ?n')
+    things = {'instruments': ['Q29982117', 'Q19716577', 'Q78987'], 'machines': ['Q55990535', 'Q73343954', 'Q29876482', 'Q128493564', 'Q96676757', 'Q127604337'],
+        'sewing': ['Q106153893'], 'perfumes': ['Q131746', 'Q15043636'], 'boardgames': ['Q131436'], 'comics': ['Q14406742'], 'manga': ['Q21198342'], 'makers2': ['Q55190325', 'Q117826820', 'Q126041825']}
+    for name, qs in things.items():
+        low = {'comics': 3, 'manga': 4, 'boardgames': 1}.get(name, 0)
+        ask(name, f'SELECT ?i ?l ?n (MIN(YEAR(?d)) AS ?y) WHERE {{ VALUES ?c {{{ids(qs)}}} ?i wdt:P31 ?c; rdfs:label ?l; wikibase:sitelinks ?n. {LANG} FILTER(?n >= {low}) OPTIONAL{{?i wdt:P577|wdt:P571|wdt:P580 ?d}} }} GROUP BY ?i ?l ?n')
+
+if '--fetch' in sys.argv: fetch(); fetch_more()
+elif '--more' in sys.argv: fetch_more(); sys.exit()
 elif '--makers' in sys.argv: fetch_makers()
 load = lambda n: json.load(open(CACHE + n + '.json', encoding='utf8'))
 qid = lambda r: r['i'].split('/')[-1].lower()
@@ -71,17 +90,40 @@ LAUNCH = {'Game Boy': 1989, 'Game Boy Color': 1998, 'Game Boy Advance': 2001, 'N
   'PlayStation 2': 2000, 'PSP': 2004, 'GameCube': 2001, 'Sega Saturn': 1994, 'Dreamcast': 1998, 'Mega Drive': 1988}
 PHONE = re.compile(r'^(NTT|KDDI|SoftBank|Vodafone|Micromax|QMobile|Lava|HTC|BLU|Huawei|Honor|itel|Tecno|Karbonn|Symphony|Xiaomi|Redmi|Poco|Vivo|Oppo|Realme|OnePlus|Meizu|ZTE|Nokia|Motorola|Moto|BlackBerry|Alcatel|Gionee|Intex|Infinix|Xolo|Spice|Wiko|BQ|Lenovo|Asus|Acer|Sony Ericsson|Sony Xperia|Xperia|iPhone|Palm|Siemens|Pantech|Google|Nexus|Pixel|Condor|Rekam|LG|Samsung (Galaxy|SGH|SCH|SPH|GT|Wave|Focus|Omnia|Star|Corby|Champ|E\d|D\d{3}|C\d{3}|X\d{3}|U\d{3})|Sharp (Aquos|SH|\d)|Apple iPhone)\b', re.I)
 
-rows, names, dropped = {}, set(), collections.Counter()
+rows, names, dropped, hand = {}, set(), collections.Counter(), {}
+CLASS = ['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS', 'HOME']
+# Added by hand first. The 5th value marks an ordinary or very short word ("Guess", "Gap"): it only counts on a tag with little other text.
+for line in open('data/brands.txt', encoding='utf8'):
+    if line.startswith('#') or not line.strip(): continue
+    cls, note, titles = (x.strip() for x in line.split('|'))
+    for t in titles.split(','):
+        top, t = t.strip().startswith('*'), t.strip().lstrip('*')
+        key, w = canon(t), re.findall(r"[a-z0-9]+", t.lower().replace("'", ''))
+        if key in hand or len(key) < 2: continue
+        easy = len(key) < 5 or t.upper() in PLACES or common[''.join(w)] > 2 or all(common[x] > 2 or x in ORDINARY for x in w)
+        hand[key] = ['h-' + '-'.join(re.findall('[a-z0-9]+', unicodedata.normalize('NFD', t.lower()).encode('ascii', 'ignore').decode())), CLASS.index(cls), t, ('Highly s' + note[1:] if note[0] == 'S' else 'Highly sought-after ' + note.lower()) if top else note] + ([1] if easy else [])
+
 def add(r, cls, note, year=None):
     i, title = qid(r), re.sub(r'\s+', ' ', re.sub(r'\s*\((?!\d)[^)]*\)$', '', r['l'])).strip()
+    brand = note.endswith(' brand') or cls == 2
+    if brand: title = re.sub(r"(,? (Inc|Ltd|LLC|GmbH|AG|SA|S\.A|SpA|S\.p\.A|S\.r\.l|SRL|AB|A/S|BV|B\.V|NV|Co|Corp|Corporation|Company|Limited|Group|Holdings?|plc|KG|& Co|International|Oy|K\.K)\.?)+$", '', title, flags=re.I).strip(' ,&')
+    mine = hand.get(canon(title))
+    if mine:  # keep the hand-made text, take the Wikidata id and year
+        if i not in rows and mine[0].startswith('h-'):
+            mine[0] = i; rows[i] = mine
+            if year and cls == mine[1] and cls < 2: mine[3] = f'{note}, {year}'; del mine[4:]
+        else: dropped['repeat'] += 1
+        return
     key, words = canon(title), re.findall(r'[A-Z0-9]+', plain(title).replace("'", ''))
     digits, first = bool(re.search(r'\d', title)), title.split()[0].lower() if title else ''
-    why = ('repeat' if i in rows or key in names else
+    why = ('adult' if re.search(r'\b(sex|sexual|slut|hentai|erotic\w*|porn\w*|nude|rape|bitch|fuck\w*|bondage|bdsm|lolita|loli|shota|incest|breast\w*|boobs?|penis|vagina|orgasm)\b', title, re.I) else
+        'word' if brand and title[:1].islower() and len(words) == 1 else
+        'repeat' if i in rows or key in names else
         'form' if not (4 <= len(key) and len(title) <= 60 and 1 <= len(words) <= 6) or len(key) < len(re.sub(r'[\W_]', '', title)) * .8 or re.search(r'CnAM|/|list of|prototype', title, re.I) else
         'spec' if re.match(r'[\d.]+ ?(MP?|K|HD|mega\w*|x)\b', title, re.I) or re.fullmatch(r'[\d.,x]*\W*(digital|video|still|compact|mini|disposable|camera|camcorder|phone|zoom|\W|\d)+', title, re.I) else
-        'series' if re.search(r'\bseries\b', title, re.I) else
+        'series' if re.search(r'\bseries\b', title, re.I) or brand and re.search(r'\b(factory|fabriek|fabrik|association|museum|school|magazine|industry|industries|store|stores|shop|outlet|holding|manufacturing|trading|\w+\.(com|ru|nl|de|org|pl))\b', title, re.I) else
         # One word: a brand such as "Kenzo". Several: "Golden Sun" could be printed anywhere, so names without a number must be long.
-        'word' if not digits and len(words) == 1 and (len(key) < 5 or common[title.lower()] or title.upper() in PLACES or title.lower() in ORDINARY or cls == 3 and title.lower() not in ONE_WORD_TOYS) else
+        'word' if not digits and len(words) == 1 and (len(key) < 5 or common[title.lower()] or common[''.join(words).lower()] or title.upper() in PLACES or title.lower() in ORDINARY or cls == 3 and not brand and title.lower() not in ONE_WORD_TOYS or note == 'Perfume') else
         'phrase' if not digits and cls != 1 and len(words) > 1 and len(key) < (8 if cls in (0, 2, 4) else 11) else
         'plain' if not digits and cls != 4 and len(words) > 1 and all(common[w.lower()] > 2 or w in PLACES for w in words) else
         'number' if digits and not re.search('[A-Z]{2}', plain(title)) else '')
@@ -118,7 +160,27 @@ for k, r in first.items():
     p = sorted(on[k], key=list(PLATFORMS.values()).index)
     add(r, 4, 'Game for ' + (p[0] if len(p) == 1 else f'{p[0]} and {p[1]}' if len(p) == 2 else f'{p[0]} and {len(p) - 1} more'), max(int(r['y']), min(LAUNCH[x] for x in p)) if r.get('y') else None)  # an arcade year is not the cartridge's year
 
+def sells(name, cls, note):
+    for r in load(name):
+        k = set(re.findall(r'Q\d+', r['ks']))
+        if not k & NOT_BRANDS: add(r, cls, 'Designer fashion label' if cls == 2 and k & {'Q1941779', 'Q135409642', 'Q2519376', 'Q124622881'} else note)
+        else: dropped['not a brand'] += 1
+# People, factories, shops, web pages, trades and associations.
+NOT_BRANDS = set('Q5 Q3651087 Q83405 Q213441 Q35127 Q4382945 Q42855995 Q1144447 Q2178147 Q268592 Q28640 Q12737077 Q2207288 Q163740 Q212930 Q3390477 Q200764 Q7397 Q1058914 Q47519813 Q20708021 Q106611381 Q131591194 Q47507911 Q8187769 Q46398483 Q20136634 Q1408259 Q55097243 Q126393583 Q210167 Q1137109 Q2549179 Q216107 Q18127 Q484847'.split())
+sells('wear_P452', 2, 'Clothing or shoe brand'); sells('wear_P1056', 2, 'Clothing or shoe brand')
+sells('sound_P1056', 1, 'Audio, camera or music brand'); sells('play_P1056', 3, 'Toy brand'); sells('home_P1056', 5, 'Home, tool or sports brand')
+for r in load('makers2'): add(r, 1, 'Instrument, toy or bicycle brand')
+for r in load('instruments'): add(r, 1, 'Music gear', r.get('y'))
+for r in load('machines'): add(r, 1, 'Computer or office machine', r.get('y'))
+for r in load('sewing'): add(r, 5, 'Sewing machine', r.get('y'))
+# No year here: a title from 1989 may be a copy printed last year.
+for r in load('perfumes'): add(r, 5, 'Perfume')
+for r in load('boardgames'): add(r, 4, 'Board game')
+for r in load('manga'): add(r, 4, 'Manga')
+for r in load('comics'): add(r, 4, 'Comic book')
+for m in hand.values(): rows.setdefault(m[0], m)
+
 # Core items keep their own entry, with a price.
 out = sorted(rows.values(), key=lambda r: (r[1], r[2].lower()))
 json.dump(out, open('src/data/catalog.json', 'w', encoding='utf8', newline='\n'), ensure_ascii=False, separators=(',', ':'))
-print(len(out), 'items', collections.Counter(['DIGICAMS', 'RETRO TECH', 'APPAREL', 'TOYS', 'BOOKS'][r[1]] for r in out), 'left out', dict(dropped), os.path.getsize('src/data/catalog.json') // 1024, 'KB')
+print(len(out), 'items', collections.Counter(CLASS[r[1]] for r in out), 'left out', dict(dropped), os.path.getsize('src/data/catalog.json') // 1024, 'KB')
