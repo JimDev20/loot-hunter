@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+.env.local
+public/ocr
+src/data/loot.public.json
+tests/out
+# Private working notes
+SESSION.md
+*.local

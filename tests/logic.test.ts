@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { canon, matchBarcode, matchText } from '../src/lib/match.ts';
+import { cropRect } from '../src/lib/crop.ts';
+import { isInAppBrowser } from '../src/lib/env.ts';
+
+const loot = JSON.parse(readFileSync('data/loot.json', 'utf8'));
+const id = (t: string, cls?: string) => matchText(t, loot, cls)?.item.id ?? null;
+
+test('100+ items over 5 classes, prices in order', () => {
+  assert.ok(loot.length > 100);
+  assert.equal(new Set(loot.map((i: any) => i.cls)).size, 5);
+  for (const i of loot) assert.ok(i.min < i.max, i.id);
+});
+test('every code finds its own item', () => {
+  for (const i of loot) for (const c of i.codes) assert.equal(id(`xx\n${c.replace('*', '70')}\nyy`), i.id, c);
+});
+test('reads through OCR mistakes', () => {
+  assert.equal(canon('AGB-001'), canon('A6B-OOI'.replace('6', 'G')));
+  for (const [t, want] of [
+    ['Canon\nIXU5 7O\nDIGITAL CAMERA', 'canon-ixus'], ['DSC-T7O 8.1 MEGA PIXELS', 'sony-dsc-t'], ['SONY DSC-W55', 'sony-dsc-w'],
+    ['MODEL NO. AGB-OO1', 'gba'], ['MODEL AGS-101', 'gba-sp'], ['WALKMRN', 'sony-walkman'], ['CARHARIT', 'carhartt'],
+    ["LEVI'S\n501\nW32 L34", 'levis-501'], ['Stüssy', 'stussy'], ['SLPM-86115', 'ps-disc'], ['XUS 70', 'canon-ixus'], ['PSP-3001', 'sony-psp'], ['Model A1238', 'ipod-classic'], ["LEVI'S\n512", 'levis-512'], ['CARHARTT\nJ97 BLK', 'carhartt-detroit'], ['ARC’TERYX', 'arcteryx'], ['NEW NINTENDO 3DS XL', 'new-3ds'], ['MODEL NO. CTR-001', 'nintendo-3ds'], ['HOT WHEELS TREASURE HUNT', 'hot-wheels-th'], ['CASIO F-91W', 'casio-vintage'], ['Canon PowerShot G9', 'canon-powershot-g'], ['MAGIC: THE GATHERING', 'mtg-card'], ['THE ADVENTURES OF TINTIN', 'tintin-asterix'],
+  ] as const) assert.equal(id(t), want, t);
+  assert.equal(matchText('IXUS 70', loot)?.read, 'IXUS 70');
+});
+test('no false finds', () => {
+  for (const t of ['', '501', 'ROOM 501 EXIT', 'MADE IN CHINA', 'DIGITAL CAMERA 7.1 MEGA PIXELS', 'Model A1239', 'AGS-201', 'SALE 50% OFF', 'POKEMON', 'WALKING MAN', 'XUS', 'US 70', 'TSHIRT 100% COTTON', 'SIZE 512', 'ONE SIZE', 'MADE IN JAPAN', 'NINTENDO', 'SONY', 'CANON', 'XL 100% POLYESTER', 'SERIAL NO 505517'])
+    assert.equal(id(t), null, t);
+});
+test('category filter', () => {
+  assert.equal(id('IXUS 70', 'APPAREL'), null);
+  assert.equal(id('IXUS 70', 'DIGICAMS'), 'canon-ixus');
+});
+test('barcodes', () => {
+  assert.equal(matchBarcode('9789711234567', loot)?.item.id, 'filipiniana');
+  assert.equal(matchBarcode('9784088725093', loot)?.item.id, 'manga-jp');
+  assert.equal(matchBarcode('9780140328721', loot), null);
+});
+test('crop follows cover fit and zoom', () => {
+  const c = cropRect({ w: 1920, h: 1080 }, { w: 400, h: 800 }, { x: 0, y: 0, w: 400, h: 800 }, 1);
+  assert.deepEqual(c, { x: 690, y: 0, w: 540, h: 1080 });
+  const z = cropRect({ w: 1920, h: 1080 }, { w: 400, h: 800 }, { x: 100, y: 300, w: 200, h: 200 }, 2);
+  assert.deepEqual([Math.round(z.x + z.w / 2), Math.round(z.y + z.h / 2), z.w, z.h], [960, 540, 135, 135]);
+});
+test('in-app browsers', () => {
+  assert.ok(isInAppBrowser('Mozilla/5.0 (Linux; Android 14) [FB_IAB/Orca-Android;FBAV/450.0]'));
+  assert.ok(isInAppBrowser('Mozilla/5.0 (iPhone) Instagram 300.0'));
+  assert.ok(!isInAppBrowser('Mozilla/5.0 (Linux; Android 14) Chrome/140.0 Mobile Safari/537.36'));
+});

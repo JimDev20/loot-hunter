@@ -1,0 +1,39 @@
+@import "tailwindcss";
+@theme {
+  --color-void: #060A12; --color-panel: #0B1221; --color-line: #24364d;
+  --color-cyan: #00E5FF; --color-ink: #E9F1F7; --color-mute: #93A5B8;
+  --color-common: #C2CEDA; --color-uncommon: #6FCF97; --color-rare: #6FA8FF; --color-mythic: #F2BE4A;
+  --font-sans: "Barlow", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+html, body, #root { height: 100%; }
+body { background: var(--color-void); color: var(--color-ink); font-family: var(--font-sans); -webkit-tap-highlight-color: transparent; }
+button { cursor: pointer; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+/* Text fields show focus on their frame. A heading only takes focus so phones do not open the keyboard. */
+input[inputmode]:focus-visible, [tabindex="-1"]:focus-visible { outline: none; }
+
+/* System window: two cut corners with a hairline that follows the cut. */
+.cut { --k: 14px; --edge: var(--color-line); --fill: var(--color-panel); background: var(--edge); padding: 1px;
+  clip-path: polygon(var(--k) 0, 100% 0, 100% calc(100% - var(--k)), calc(100% - var(--k)) 100%, 0 100%, 0 var(--k)); }
+.cut > * { background: var(--fill);
+  clip-path: polygon(calc(var(--k) - .4px) 0, 100% 0, 100% calc(100% - var(--k) + .4px), calc(100% - var(--k) + .4px) 100%, 0 100%, 0 calc(var(--k) - .4px)); }
+.btn { --k: 12px; --edge: var(--color-cyan); --fill: var(--color-cyan); display: block; width: 100%; color: #04141a; font-weight: 600; font-size: 18px; }
+.btn > span { display: block; padding: 14px 16px; }
+.btn:active > span { filter: brightness(.85); }
+.btn:disabled { --edge: #2b3f59; --fill: #14203a; color: var(--color-mute); }
+.btn:focus-visible { outline: none; }
+.btn:focus-visible > span { box-shadow: inset 0 0 0 3px var(--color-void); }
+.btn-quiet { --edge: #3a5674; --fill: var(--color-panel); color: var(--color-ink); font-weight: 500; font-size: 16px; }
+.btn-quiet:focus-visible > span { box-shadow: inset 0 0 0 2px var(--color-cyan); }
+
+input[type=range] { appearance: none; background: transparent; width: 100%; height: 32px; }
+input[type=range]::-webkit-slider-runnable-track { height: 3px; background: #3a5674; }
+input[type=range]::-webkit-slider-thumb { appearance: none; width: 12px; height: 24px; margin-top: -11px; background: var(--color-cyan); }
+input[type=range]::-moz-range-track { height: 3px; background: #3a5674; }
+input[type=range]::-moz-range-thumb { width: 12px; height: 24px; border: 0; border-radius: 0; background: var(--color-cyan); }
+
+@keyframes open { from { transform: scaleY(.04); opacity: .4 } to { transform: none; opacity: 1 } }
+.opens { animation: open .28s cubic-bezier(.2, .8, .2, 1); }
+@media (prefers-reduced-motion: reduce) { .opens { animation: none } * { transition: none !important } }
